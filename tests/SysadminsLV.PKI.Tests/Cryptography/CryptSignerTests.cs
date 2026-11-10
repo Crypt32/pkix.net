@@ -29,7 +29,7 @@ public class CryptSignerTests {
     }
     static void setPadding(CryptSigner signer, RSASignaturePadding padding) {
         signer.SignatureScheme = padding == RSASignaturePadding.Pss
-            ? SignatureScheme.CreatePss(signer.HashingAlgorithm)
+            ? SignatureScheme.CreatePss(signer.HashingAlgorithm!)
             : null!;
     }
     void hashTestSeries(X509Certificate2 cert, RSASignaturePadding padding) {

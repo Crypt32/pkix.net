@@ -52,7 +52,7 @@ public class CryptSigner : ICryptSigner, IDisposable {
     ///     <strong>keyPair</strong> or <strong>signatureScheme</strong> parameter is null.
     /// </exception>
     /// <exception cref="NotSupportedException">
-    /// The scheme is not applicable to the key algorithm or is not based on a hash algorithm.
+    /// The scheme is not applicable to the key algorithm.
     /// </exception>
     /// <remarks>The signer doesn't take ownership of <strong>keyPair</strong>. The caller is responsible for disposing it.</remarks>
     public CryptSigner(AsymmetricKeyPair keyPair, SignatureScheme signatureScheme) {
@@ -110,7 +110,7 @@ public class CryptSigner : ICryptSigner, IDisposable {
     /// <strong>certificate</strong> or <strong>signatureScheme</strong> parameter is null.
     /// </exception>
     /// <exception cref="NotSupportedException">
-    /// The scheme is not applicable to the key algorithm of the certificate or is not based on a hash algorithm.
+    /// The scheme is not applicable to the key algorithm of the certificate.
     /// </exception>
     public CryptSigner(X509Certificate2 certificate, SignatureScheme signatureScheme) {
         if (signatureScheme is null) {
@@ -138,8 +138,12 @@ public class CryptSigner : ICryptSigner, IDisposable {
     /// </summary>
     /// <exception cref="ArgumentNullException">The value is null.</exception>
     /// <exception cref="ArgumentException">The value is not a valid hash algorithm identifier.</exception>
-    public Oid HashingAlgorithm {
-        get => scheme.HashAlgorithm!;
+    /// <remarks>
+    /// The getter returns <strong>null</strong> if the signature algorithm doesn't use a separate hash algorithm, for example
+    /// ML-DSA and SLH-DSA. The setter doesn't accept null.
+    /// </remarks>
+    public Oid? HashingAlgorithm {
+        get => scheme.HashAlgorithm;
         set {
             if (value is null) {
                 throw new ArgumentNullException(nameof(value));
@@ -169,8 +173,8 @@ public class CryptSigner : ICryptSigner, IDisposable {
             }
 
             scheme = value == RSASignaturePadding.Pss
-                ? SignatureScheme.CreatePss(HashingAlgorithm)
-                : getVerificationKey().CreateSignatureScheme(HashingAlgorithm);
+                ? SignatureScheme.CreatePss(requireHashAlgorithm(scheme))
+                : getVerificationKey().CreateSignatureScheme(scheme.HashAlgorithm);
         }
     }
     /// <summary>
@@ -190,14 +194,14 @@ public class CryptSigner : ICryptSigner, IDisposable {
             }
 
             return keyType == KeyType.Rsa && !scheme.IsNoSign
-                ? getHashLength(HashingAlgorithm.Value!)
+                ? getHashLength(requireHashAlgorithm(scheme).Value!)
                 : 0;
         }
         set {
             if (keyType != KeyType.Rsa) {
                 return;
             }
-            if (value != getHashLength(HashingAlgorithm.Value!)) {
+            if (value != getHashLength(requireHashAlgorithm(scheme).Value!)) {
                 throw new NotSupportedException("The cross-platform implementation supports only the PSS salt length that is equal to the hash length.");
             }
         }
@@ -208,7 +212,7 @@ public class CryptSigner : ICryptSigner, IDisposable {
     /// hash algorithm: PKCS#1 v1.5 for RSA, plain ECDSA, DSA.
     /// </summary>
     /// <exception cref="NotSupportedException">
-    /// The scheme is not applicable to the signer's key algorithm or is not based on a hash algorithm.
+    /// The scheme is not applicable to the signer's key algorithm.
     /// </exception>
     /// <remarks>
     /// NoSign schemes (<strong>sha256NoSign</strong> and so on) are accepted for any key. A signer with NoSign scheme
@@ -217,7 +221,7 @@ public class CryptSigner : ICryptSigner, IDisposable {
     public SignatureScheme SignatureScheme {
         get => scheme;
         set => scheme = value is null
-            ? getVerificationKey().CreateSignatureScheme(HashingAlgorithm)
+            ? getVerificationKey().CreateSignatureScheme(scheme.HashAlgorithm)
             : validateScheme(value);
     }
 
@@ -251,11 +255,17 @@ public class CryptSigner : ICryptSigner, IDisposable {
         if (value.KeyAlgorithm?.Value != PublicKeyAlgorithm.Value) {
             throw new NotSupportedException($"The scheme '{value.AlgorithmId.Format(true)}' is not applicable to the signer's key algorithm.");
         }
-        if (value.HashAlgorithm is null) {
-            throw new NotSupportedException($"The scheme '{value.AlgorithmId.Format(true)}' is not based on a separate hash algorithm.");
-        }
+        // a scheme without hash algorithm (pure ML-DSA, SLH-DSA) is valid. Its key algorithm is checked above
+        // and the key pair rejects hash-based operations on a scheme that has no hash.
 
         return value;
+    }
+    static Oid requireHashAlgorithm(SignatureScheme value) {
+        return value.HashAlgorithm
+               ?? throw new NotSupportedException($"The scheme '{value.AlgorithmId.Format(true)}' is not based on a separate hash algorithm.");
+    }
+    static Byte[] computeNullSignedHash(SignatureScheme value, Byte[] data) {
+        return HashUtils.ComputeHash(requireHashAlgorithm(value), data);
     }
     // rebuilds the current scheme with another hash algorithm
     SignatureScheme withHashAlgorithm(Oid hashAlgorithm) {
@@ -409,7 +419,7 @@ public class CryptSigner : ICryptSigner, IDisposable {
             throw new ArgumentNullException(nameof(signature));
         }
         if (scheme.IsNoSign) {
-            return verifyNullSigned(HashUtils.ComputeHash(scheme.HashAlgorithm!, message), signature);
+            return verifyNullSigned(computeNullSignedHash(scheme, message), signature);
         }
 
         return getVerificationKey().VerifyData(message, signature, scheme);
@@ -471,7 +481,7 @@ public class CryptSigner : ICryptSigner, IDisposable {
         SignatureScheme blobScheme = SignatureScheme.Decode(blob.SignatureAlgorithm);
         Byte[] signature = blob.Signature.GetValue().ToArray();
         if (blobScheme.IsNoSign) {
-            return verifyNullSigned(HashUtils.ComputeHash(blobScheme.HashAlgorithm!, blob.ToBeSignedData), signature);
+            return verifyNullSigned(computeNullSignedHash(blobScheme, blob.ToBeSignedData), signature);
         }
         using AsymmetricKeyPair key = publicKey.GetAsymmetricKeyPair();
 
@@ -496,7 +506,7 @@ public class CryptSigner : ICryptSigner, IDisposable {
     [Obsolete("Use GetAlgorithmIdentifier() or SignatureScheme property instead.")]
     public AlgorithmIdentifier GetAlgorithmIdentifier(Boolean alternate = false) {
         if (alternate && keyType == KeyType.EcDsa) {
-            return SignatureScheme.CreateSpecifiedEcdsa(HashingAlgorithm).ToAlgorithmIdentifier();
+            return SignatureScheme.CreateSpecifiedEcdsa(requireHashAlgorithm(scheme)).ToAlgorithmIdentifier();
         }
 
         return GetAlgorithmIdentifier();
