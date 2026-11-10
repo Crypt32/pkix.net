@@ -58,6 +58,23 @@ public static class PublicKeyExtensions {
                 return new ECDsaPublicKey(publicKey);
             case AlgorithmOid.RSA:
                 return new RsaPublicKey(publicKey);
+            case AlgorithmOid.ML_DSA_44:
+            case AlgorithmOid.ML_DSA_65:
+            case AlgorithmOid.ML_DSA_87:
+                return MLDsaKeyPair.FromPublicKey(publicKey);
+            case AlgorithmOid.SLH_DSA_SHA2_128S:
+            case AlgorithmOid.SLH_DSA_SHA2_128F:
+            case AlgorithmOid.SLH_DSA_SHA2_192S:
+            case AlgorithmOid.SLH_DSA_SHA2_192F:
+            case AlgorithmOid.SLH_DSA_SHA2_256S:
+            case AlgorithmOid.SLH_DSA_SHA2_256F:
+            case AlgorithmOid.SLH_DSA_SHAKE_128S:
+            case AlgorithmOid.SLH_DSA_SHAKE_128F:
+            case AlgorithmOid.SLH_DSA_SHAKE_192S:
+            case AlgorithmOid.SLH_DSA_SHAKE_192F:
+            case AlgorithmOid.SLH_DSA_SHAKE_256S:
+            case AlgorithmOid.SLH_DSA_SHAKE_256F:
+                return SlhDsaKeyPair.FromPublicKey(publicKey);
             default:
                 throw new ArgumentException($"Asymmetric algorithm '{publicKey.Oid.Value}' is not supported.");
         }
