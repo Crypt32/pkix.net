@@ -20,7 +20,12 @@ public interface ICryptSigner {
     /// Gets or sets the hashing algorithm that is used to calculate the hash during signing or signature verification
     /// processes.
     /// </summary>
-    Oid HashingAlgorithm { get; set; }
+    /// <exception cref="ArgumentNullException">The value is null.</exception>
+    /// <remarks>
+    /// The getter returns <strong>null</strong> if the signature algorithm doesn't use a separate hash algorithm, for example
+    /// ML-DSA and SLH-DSA, which hash the message internally. The setter doesn't accept null.
+    /// </remarks>
+    Oid? HashingAlgorithm { get; set; }
     /// <summary>
     /// Gets resulting signature algorithm identifier.
     /// </summary>
