@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Numerics;
 using System.Security.Cryptography;
@@ -107,7 +107,10 @@ public class X509CertificateTrustListBuilder {
     /// </returns>
     public X509CertificateTrustList Sign(ICryptSigner signer, X509Certificate2Collection chain) {
         var cmsBuilder = new SignedCmsBuilder(oid, encodeCTL());
-        cmsBuilder.DigestAlgorithms.Add(new AlgorithmIdentifier(signer.HashingAlgorithm, Array.Empty<Byte>()));
+        // TODO: signers without a hash algorithm (ML-DSA, SLH-DSA) need an explicit digest algorithm, which is not implemented yet.
+        Oid hashAlgorithm = signer.HashingAlgorithm
+                            ?? throw new NotSupportedException("CMS requires a digest algorithm, which is taken from the signer's hash algorithm. This signer has none (for example, ML-DSA), and specifying a digest algorithm explicitly is not implemented yet.");
+        cmsBuilder.DigestAlgorithms.Add(new AlgorithmIdentifier(hashAlgorithm, []));
         foreach (X509CertificateTrustListEntry entry in Entries.Where(x => x.Certificate != null)) {
             cmsBuilder.Certificates.Add(entry.Certificate);
         }

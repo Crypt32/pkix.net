@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -15,8 +15,8 @@ public sealed class PkcsSignerInfoBuilder {
     const String CONTENT_TYPE = "1.2.840.113549.1.9.3";
     const String MESSAGE_DIGEST = "1.2.840.113549.1.9.4";
 
-    readonly Pkcs9AttributeObjectCollection _authAttributes = new();
-    readonly Pkcs9AttributeObjectCollection _unauthAttributes = new();
+    readonly Pkcs9AttributeObjectCollection _authAttributes = [];
+    readonly Pkcs9AttributeObjectCollection _unauthAttributes = [];
     AlgorithmIdentifier hashAlgId, pubKeyAlgId;
     PkcsSubjectIdentifier signerCert;
     Byte[] hashValue;
@@ -43,7 +43,7 @@ public sealed class PkcsSignerInfoBuilder {
     }
 
     /// <summary>
-    ///		Gets the signer information version. Default version Version 1.
+    ///		Gets the signer information version. Default version is 1.
     /// </summary>
     /// <remarks>
     ///		The version determines whether the message is a PKCS #7 message or a Cryptographic Message Syntax (CMS)
@@ -117,13 +117,16 @@ public sealed class PkcsSignerInfoBuilder {
         }
     }
     void signContent(ICryptSigner messageSigner, Byte[] content) {
-        hashAlgId = new AlgorithmIdentifier(messageSigner.HashingAlgorithm, Array.Empty<Byte>());
+        // TODO: signers without a hash algorithm (ML-DSA, SLH-DSA) need an explicit digest algorithm, which is not implemented yet.
+        Oid hashAlgorithm = messageSigner.HashingAlgorithm
+                            ?? throw new NotSupportedException("CMS requires a digest algorithm, which is taken from the signer's hash algorithm. This signer has none (for example, ML-DSA), and specifying a digest algorithm explicitly is not implemented yet.");
+        hashAlgId = new AlgorithmIdentifier(hashAlgorithm, Array.Empty<Byte>());
         pubKeyAlgId = new AlgorithmIdentifier(messageSigner.PublicKeyAlgorithm, Array.Empty<Byte>());
         prepareSigning(content);
         SignedContentBlob signedBlob;
         if (_authAttributes.Any()) {
             // auth attributes are encoded as IMPLICIT (OPTIONAL), but RFC2315 §9.3 requires signature computation for SET
-            var attrBytes = _authAttributes.Encode();
+            Byte[] attrBytes = _authAttributes.Encode();
             attrBytes[0] = 0x31;
             signedBlob = new SignedContentBlob(attrBytes, ContentBlobType.ToBeSignedBlob);
         } else {
