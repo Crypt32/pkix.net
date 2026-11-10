@@ -6,6 +6,7 @@
   <ItemGroup>
     <!--Main-->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.15" />
     <!--Unit Tests-->
     <PackageVersion Include="coverlet.collector" Version="8.0.1" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.3.0" />
