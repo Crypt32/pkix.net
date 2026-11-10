@@ -174,7 +174,7 @@ public class KeyPairSignatureTests {
         Assert.AreEqual(AlgorithmOid.SHA256_RSA, signer.GetAlgorithmIdentifier().AlgorithmId.Value);
 
         signer.SignatureScheme = SignatureScheme.CreatePss(_sha384);
-        Assert.AreEqual(AlgorithmOid.SHA384, signer.HashingAlgorithm.Value);
+        Assert.AreEqual(AlgorithmOid.SHA384, signer.HashingAlgorithm!.Value);
         Assert.AreEqual(AlgorithmOid.RSA_PSS, signer.GetAlgorithmIdentifier().AlgorithmId.Value);
         Byte[] sig = signer.SignData(_data);
         Assert.AreEqual(AlgorithmOid.RSA_PSS, signer.SignatureAlgorithm.Value);
@@ -211,7 +211,7 @@ public class KeyPairSignatureTests {
         using var key = new RsaPrivateKey(rsa);
         using var signer = new CryptSigner(key, SignatureScheme.CreateNoSign(_sha256));
         Assert.IsTrue(signer.SignatureScheme.IsNoSign);
-        Assert.AreEqual(AlgorithmOid.SHA256, signer.HashingAlgorithm.Value);
+        Assert.AreEqual(AlgorithmOid.SHA256, signer.HashingAlgorithm!.Value);
         Assert.ThrowsExactly<NotSupportedException>(() => signer.SignData(_data));
         // verification compares the plain hash
         Byte[] hash = SHA256.Create().ComputeHash(_data);
@@ -220,7 +220,7 @@ public class KeyPairSignatureTests {
         // the hash algorithm can be changed, the scheme remains NoSign
         signer.HashingAlgorithm = _sha384;
         Assert.IsTrue(signer.SignatureScheme.IsNoSign);
-        Assert.AreEqual(AlgorithmOid.SHA384, signer.HashingAlgorithm.Value);
+        Assert.AreEqual(AlgorithmOid.SHA384, signer.HashingAlgorithm!.Value);
         // reset returns key-based scheme
         signer.SignatureScheme = null!;
         Assert.AreEqual(AlgorithmOid.SHA384_RSA, signer.SignatureAlgorithm.Value);
@@ -241,7 +241,7 @@ public class KeyPairSignatureTests {
         using RSA rsa = RSA.Create(2048);
         using var key = new RsaPrivateKey(rsa);
         using var signer = new CryptSigner(key, new Oid(AlgorithmOid.SHA384_RSA));
-        Assert.AreEqual(AlgorithmOid.SHA384, signer.HashingAlgorithm.Value);
+        Assert.AreEqual(AlgorithmOid.SHA384, signer.HashingAlgorithm!.Value);
         Assert.ThrowsExactly<ArgumentException>(() => new CryptSigner(key, new Oid("1.2.3.4.5")));
     }
     [TestMethod]
