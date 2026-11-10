@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net472</TargetFrameworks>
     <LangVersion>latest</LangVersion>
+    <NoWarn>$(NoWarn);SYSLIB5006</NoWarn>
     <Title>Extended .NET Cryptography framework</Title>
     <Version>4.4.0</Version>
     <Authors>Vadims Podans</Authors>
