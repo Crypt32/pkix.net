@@ -48,18 +48,20 @@ public abstract class AsymmetricKeyPair : IDisposable {
     }
 
     /// <summary>
-    /// Encodes integer value (in binary form) to a positive ASN.1 Integer. If <strong>rawInteger</strong>
-    /// is negative, it is prepended with extra zero to make it positive.
+    /// Encodes unsigned big-endian integer value (in binary form) to a positive ASN.1 Integer in minimal DER form:
+    /// redundant leading zero bytes (for example, padding that is added by the platform when it exports RSA parameters)
+    /// are removed, and one zero byte is prepended if the most significant bit is set.
     /// </summary>
     /// <param name="rawInteger">Raw integer to encode.</param>
     /// <returns>ASN.1-encoded integer.</returns>
     protected static Byte[] EncodePositiveInteger(Byte[] rawInteger) {
-        var retValue = new List<Byte>(rawInteger.Length + 1);
-        if (rawInteger[0] > 127) {
+        Byte[] trimmed = trimLeadingZeros(rawInteger);
+        var retValue = new List<Byte>(trimmed.Length + 1);
+        if (trimmed[0] > 127) {
             retValue.Add(0);
         }
 
-        retValue.AddRange(rawInteger);
+        retValue.AddRange(trimmed);
 
         return Asn1Utils.Encode(retValue.ToArray(), Asn1Type.INTEGER);
     }

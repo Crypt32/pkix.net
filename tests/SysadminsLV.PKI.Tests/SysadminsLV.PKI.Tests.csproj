@@ -28,6 +28,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- known-answer vectors of RFC 10073, copied from https://github.com/lamps-wg/draft-composite-sigs/blob/main/src/testvectors.json -->
+    <None Include="Cryptography\TestData\composite-mldsa-testvectors.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Update="Cryptography\X509Certificates\Certificates.Designer.cs">
       <DesignTime>True</DesignTime>
       <AutoGen>True</AutoGen>
