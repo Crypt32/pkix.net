@@ -64,7 +64,7 @@ public class SignedContentBlob {
     /// </summary>
     /// <returns>Raw signature.</returns>
     public Byte[] GetRawSignature() {
-        if (SignatureAlgorithm.AlgorithmId.FriendlyName.ToUpper().Contains("DSA")) {
+        if (isRsSignature(SignatureAlgorithm.AlgorithmId)) {
             var asn = new Asn1Reader(Signature.Value);
 
             asn.MoveNext();
@@ -81,6 +81,21 @@ public class SignedContentBlob {
         }
 
         return Signature.Value;
+    }
+
+    // true if the signature value is SEQUENCE { INTEGER r, INTEGER s }: classic ECDSA and DSA only.
+    // ML-DSA, SLH-DSA and composite names contain "DSA" too, but their signatures are opaque byte strings.
+    static Boolean isRsSignature(Oid signatureAlgorithm) {
+        String oid = signatureAlgorithm.Value ?? String.Empty;
+        if (SignatureSchemeRegistry.IsPure(oid) || SignatureSchemeRegistry.FindComposite(oid) is not null) {
+            return false;
+        }
+        if (SignatureSchemeRegistry.FindClassic(oid) is { } entry) {
+            return entry.KeyAlgorithm is AlgorithmOid.ECC or AlgorithmOid.DSA;
+        }
+
+        // other classic identifiers (for example, DSA with SHA-2 or ECDSA with specified parameters)
+        return (signatureAlgorithm.FriendlyName ?? String.Empty).ToUpperInvariant().Contains("DSA");
     }
 
     void m_decode(Byte[] rawData) {

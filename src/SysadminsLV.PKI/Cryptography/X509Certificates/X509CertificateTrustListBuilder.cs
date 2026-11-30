@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Linq;
 using System.Numerics;
@@ -48,7 +49,7 @@ public class X509CertificateTrustListBuilder {
     /// <summary>
     /// Gets or sets the trust list identifier. Often, it is a friendly name of the list.
     /// </summary>
-    public String ListIdentifier { get; set; }
+    public String? ListIdentifier { get; set; }
     /// <summary>
     /// Gets or sets the monotonically increasing number for each update of the CTL.
     /// </summary>
@@ -102,19 +103,18 @@ public class X509CertificateTrustListBuilder {
     ///     Signing certificate chain to add to CMS. This parameter is optional. If not specified, only leaf (signing) certificate
     ///     is added to certificate list.
     /// </param>
+    /// <param name="digestAlgorithm">
+    ///     Hash algorithm for the content digest. Required for signers without a hash algorithm (ML-DSA, SLH-DSA).
+    /// </param>
     /// <returns>
     ///     An instance of <see cref="X509CertificateTrustList"/> class that represents signed certificate trust list.
     /// </returns>
-    public X509CertificateTrustList Sign(ICryptSigner signer, X509Certificate2Collection chain) {
+    public X509CertificateTrustList Sign(ICryptSigner signer, X509Certificate2Collection chain, Oid? digestAlgorithm = null) {
         var cmsBuilder = new SignedCmsBuilder(oid, encodeCTL());
-        // TODO: signers without a hash algorithm (ML-DSA, SLH-DSA) need an explicit digest algorithm, which is not implemented yet.
-        Oid hashAlgorithm = signer.HashingAlgorithm
-                            ?? throw new NotSupportedException("CMS requires a digest algorithm, which is taken from the signer's hash algorithm. This signer has none (for example, ML-DSA), and specifying a digest algorithm explicitly is not implemented yet.");
-        cmsBuilder.DigestAlgorithms.Add(new AlgorithmIdentifier(hashAlgorithm, []));
         foreach (X509CertificateTrustListEntry entry in Entries.Where(x => x.Certificate != null)) {
             cmsBuilder.Certificates.Add(entry.Certificate);
         }
-        DefaultSignedPkcs7 signedCms = cmsBuilder.Sign(signer, chain);
+        DefaultSignedPkcs7 signedCms = cmsBuilder.Sign(signer, chain, digestAlgorithm);
         return new X509CertificateTrustList(signedCms.RawData);
     }
 }
