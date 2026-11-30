@@ -132,7 +132,7 @@ public class KeyPairSignatureTests {
     public void SignHashAndSignDataAreConsistent() {
         using RSA rsa = RSA.Create(2048);
         using var key = new RsaPrivateKey(rsa);
-        Byte[] hash = SHA256.Create().ComputeHash(_data);
+        Byte[] hash = SHA256.HashData(_data);
         Byte[] sig = key.SignHash(hash, _sha256);
         Assert.IsTrue(key.VerifyData(_data, sig, _sha256));
         Assert.IsTrue(key.VerifyHash(hash, sig, _sha256));
@@ -212,7 +212,7 @@ public class KeyPairSignatureTests {
         Assert.AreEqual(AlgorithmOid.SHA256, signer.HashingAlgorithm!.Value);
         Assert.ThrowsExactly<NotSupportedException>(() => signer.SignData(_data));
         // verification compares the plain hash
-        Byte[] hash = SHA256.Create().ComputeHash(_data);
+        Byte[] hash = SHA256.HashData(_data);
         Assert.IsTrue(signer.VerifyData(_data, hash));
         Assert.IsFalse(signer.VerifyData(_data, new Byte[hash.Length]));
         // the hash algorithm can be changed, the scheme remains NoSign
