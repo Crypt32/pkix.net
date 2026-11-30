@@ -1,9 +1,9 @@
 ﻿using System;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SysadminsLV.PKI.Cryptography;
 using SysadminsLV.PKI.Cryptography.X509Certificates;
-using SysadminsLV.PKI.Tools.MessageOperations;
 
 namespace SysadminsLV.PKI.Win.Tests.Cryptography.X509Certificates; 
 [TestClass]
@@ -21,10 +21,44 @@ public class X509CertBuilderTests {
         X509Certificate2 cert = builder.Build();
         cert.DeletePrivateKey();
         var blob = new SignedContentBlob(cert.RawData, ContentBlobType.SignedBlob);
-        Boolean status = MessageSigner.VerifyData(blob, cert.PublicKey);
+        Boolean status = CryptSigner.VerifyData(blob, cert.PublicKey);
         Assert.IsTrue(status);
 
         Assert.AreEqual("Test Friendly Name", cert.FriendlyName);
+    }
+    [TestMethod]
+    public void TestBuilderRsaPss() {
+        var builder = new X509CertificateBuilder {
+            SubjectName = new X500DistinguishedName("CN=test pss"),
+            AlternateSignatureFormat = true,
+            PrivateKeyInfo = {
+                ProviderName = "microsoft software key storage provider",
+                Exportable = true
+            }
+        };
+        X509Certificate2 cert = builder.Build();
+        cert.DeletePrivateKey();
+        var blob = new SignedContentBlob(cert.RawData, ContentBlobType.SignedBlob);
+
+        Assert.AreEqual(AlgorithmOid.RSA_PSS, blob.SignatureAlgorithm.AlgorithmId.Value);
+        Assert.IsTrue(CryptSigner.VerifyData(blob, cert.PublicKey));
+    }
+    [TestMethod]
+    public void TestBuilderEcdsa() {
+        var builder = new X509CertificateBuilder {
+            SubjectName = new X500DistinguishedName("CN=test ecdsa"),
+            PrivateKeyInfo = {
+                ProviderName = "microsoft software key storage provider",
+                PublicKeyAlgorithm = new Oid("1.2.840.10045.3.1.7"),
+                Exportable = true
+            }
+        };
+        X509Certificate2 cert = builder.Build();
+        cert.DeletePrivateKey();
+        var blob = new SignedContentBlob(cert.RawData, ContentBlobType.SignedBlob);
+
+        Assert.AreEqual(AlgorithmOid.SHA256_ECDSA, blob.SignatureAlgorithm.AlgorithmId.Value);
+        Assert.IsTrue(CryptSigner.VerifyData(blob, cert.PublicKey));
     }
     [TestMethod]
     public void TestBuilderExternalSigner() {
@@ -43,7 +77,7 @@ public class X509CertBuilderTests {
         chain.Build(cert);
         Assert.AreEqual(2, chain.ChainElements.Count);
         var blob = new SignedContentBlob(cert.RawData, ContentBlobType.SignedBlob);
-        Boolean status = MessageSigner.VerifyData(blob, signer.PublicKey);
+        Boolean status = CryptSigner.VerifyData(blob, signer.PublicKey);
         Assert.IsTrue(status);
     }
 }
