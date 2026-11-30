@@ -1,4 +1,5 @@
-﻿using System;
+﻿#nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -8,7 +9,6 @@ using PKI.Structs;
 using SysadminsLV.Asn1Parser;
 using SysadminsLV.Asn1Parser.Universal;
 using SysadminsLV.PKI.Structs;
-using SysadminsLV.PKI.Tools.MessageOperations;
 using SysadminsLV.PKI.Utils;
 using SysadminsLV.PKI.Win32;
 
@@ -31,8 +31,8 @@ public class X509CertificateBuilder {
     ];
     readonly X509ExtensionCollection _extensions = [];
 
-    X509ExtensionCollection finalExtensions;
-    Byte[] serialNumber;
+    X509ExtensionCollection finalExtensions = [];
+    Byte[] serialNumber = [];
 
     /// <summary>
     /// Gets the version of X.509 certificate. This class creates only version 3 certificates.
@@ -41,12 +41,12 @@ public class X509CertificateBuilder {
     /// <summary>
     /// Gets or sets a serial number. Input string must consist of hex characters only.
     /// </summary>
-    public String SerialNumber { get; set; }
+    public String? SerialNumber { get; set; }
     /// <summary>
     /// Gets or sets subject of the certificate. If this is self-signed certificate, subject will be copied to
     /// issuer field.
     /// </summary>
-    public X500DistinguishedName SubjectName { get; set; }
+    public X500DistinguishedName? SubjectName { get; set; }
     /// <summary>
     /// Gets or sets the date in local time on which a certificate becomes valid. Default value is current
     /// date and time. If external signer is used, this value cannot be less than NotBefore value of the
@@ -78,7 +78,7 @@ public class X509CertificateBuilder {
     /// <summary>
     /// Gets or sets a friend name for certificate.
     /// </summary>
-    public String FriendlyName { get; set; }
+    public String? FriendlyName { get; set; }
     /// <summary>
     /// Gets an asymmetric key pair generator. Use this property to configure asymmetric key generation options.
     /// </summary>
@@ -89,10 +89,10 @@ public class X509CertificateBuilder {
             using HashAlgorithm hasher = CryptographyUtils.GetHasher(HashAlgorithmName.MD5);
             serialNumber = hasher.ComputeHash(Guid.NewGuid().ToByteArray());
         } else {
-            serialNumber = AsnFormatter.StringToBinary(SerialNumber, EncodingType.Hex);
+            serialNumber = AsnFormatter.StringToBinary(SerialNumber!, EncodingType.Hex);
         }
     }
-    void validateDates(X509Certificate2 signer) {
+    void validateDates(X509Certificate2? signer) {
         if (signer == null) {
             if (NotAfter <= NotBefore) {
                 NotAfter = NotBefore.AddYears(1);
@@ -108,7 +108,7 @@ public class X509CertificateBuilder {
         }
     }
     // generates SKI and optionally AKI
-    void generateKeyIdentifiers(X509Certificate2 signer) {
+    void generateKeyIdentifiers(X509Certificate2? signer) {
         using (HashAlgorithm hasher = CryptographyUtils.GetHasher(HashAlgorithmName.SHA1)) {
             Byte[] hash = hasher.ComputeHash(PrivateKeyInfo.GetPublicKey().EncodedKeyValue.RawData);
             var ext = new X509SubjectKeyIdentifierExtension(hash, false);
@@ -128,7 +128,7 @@ public class X509CertificateBuilder {
         }
         finalExtensions = _extensions.Duplicate();
     }
-    void preGenerate(X509Certificate2 signer) {
+    void preGenerate(X509Certificate2? signer) {
         PrivateKeyInfo.Create();
         generateSerialNumber();
         validateDates(signer);
@@ -161,29 +161,37 @@ public class X509CertificateBuilder {
         // friendly name
         setFriendlyName(cert);
     }
-    X509Certificate2 build(X509Certificate2 signer) {
-        MessageSigner signerInfo = signer == null
-            ? new MessageSigner(PrivateKeyInfo, HashingAlgorithm)
-            : new MessageSigner(signer, HashingAlgorithm);
-        signerInfo.PaddingScheme = AlternateSignatureFormat
-            ? RSASignaturePadding.Pss
-            : RSASignaturePadding.Pkcs1;
+    CryptSigner createSigner(X509Certificate2? signer, AsymmetricKeyPair? keyPair) {
+        Oid hashAlgorithm = HashingAlgorithm.ToOid();
+        if (signer is null) {
+            // alternate signature format: RSASSA-PSS for RSA keys and specifiedECDSA for ECDSA keys
+            return CryptSigner.CreateSigner(keyPair!, keyPair!.CreateSignatureScheme(hashAlgorithm, AlternateSignatureFormat));
+        }
+        // the signer owns the key that it acquires from the certificate. The public key pair is used only to build the scheme.
+        using AsymmetricKeyPair publicKeyPair = signer.PublicKey.GetAsymmetricKeyPair();
+
+        return CryptSigner.CreateSigner(signer, publicKeyPair.CreateSignatureScheme(hashAlgorithm, AlternateSignatureFormat));
+    }
+    X509Certificate2 build(X509Certificate2? signer) {
+        // self-signed certificate is signed by the generated key. Otherwise, the key is acquired from the signer certificate.
+        using AsymmetricKeyPair? keyPair = signer is null ? PrivateKeyInfo.OpenPrivateKey() : null;
+        using CryptSigner signerInfo = createSigner(signer, keyPair);
         // initialize from v3 version
         var rawData = new List<Byte>(_versionBytes);
         // serial number
         rawData.AddRange(Asn1Utils.Encode(serialNumber, (Byte)Asn1Type.INTEGER));
         // algorithm identifier
-        rawData.AddRange(signerInfo.GetAlgorithmIdentifier(AlternateSignatureFormat).RawData);
+        rawData.AddRange(signerInfo.GetAlgorithmIdentifier().RawData);
         // issuer
         rawData.AddRange(signer == null
-            ? SubjectName.RawData
+            ? SubjectName!.RawData
             : signer.SubjectName.RawData);
         // NotBefore and NotAfter
         List<Byte> date = Asn1DateTime.CreateRfcDateTime(NotBefore).GetRawData().ToList();
         date.AddRange(Asn1DateTime.CreateRfcDateTime(NotAfter).GetRawData());
         rawData.AddRange(Asn1Utils.Encode(date.ToArray(), 48));
         // subject
-        rawData.AddRange(SubjectName.RawData);
+        rawData.AddRange(SubjectName!.RawData);
         rawData.AddRange(PrivateKeyInfo.GetPublicKey().Encode());
         rawData.AddRange(Asn1Utils.Encode(finalExtensions.Encode(), 0xa3));
         var blob = new SignedContentBlob(Asn1Utils.Encode(rawData.ToArray(), 48), ContentBlobType.ToBeSignedBlob);
@@ -196,7 +204,10 @@ public class X509CertificateBuilder {
     /// </summary>
     /// <param name="signer">Optional signer certificate. If null, a self-signed certificate is generated.</param>
     /// <returns>A signed certificate.</returns>
-    public X509Certificate2 Build(X509Certificate2 signer = null) {
+    public X509Certificate2 Build(X509Certificate2? signer = null) {
+        if (SubjectName is null) {
+            throw new InvalidOperationException("Subject name is not set.");
+        }
         preGenerate(signer);
         X509Certificate2 cert = build(signer);
         postGenerate(cert);
