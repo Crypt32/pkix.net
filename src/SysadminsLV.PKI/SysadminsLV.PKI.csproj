@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <NoWarn>$(NoWarn);SYSLIB5006</NoWarn>
     <Title>Extended .NET Cryptography framework</Title>
-    <Version>4.4.0</Version>
+    <Version>4.5.0-preview.1</Version>
     <Authors>Vadims Podans</Authors>
     <Company>Sysadmins LV</Company>
     <Description>Provides additional classes and functionality to extend native .NET functionality.</Description>
@@ -24,6 +24,6 @@
 
   <ItemGroup>
     <PackageReference Include="SysadminsLV.Asn1Parser" Version="2.1.0" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
   </ItemGroup>
 </Project>
