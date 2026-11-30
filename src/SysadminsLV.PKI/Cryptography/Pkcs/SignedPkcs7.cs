@@ -245,7 +245,7 @@ public abstract class SignedPkcs7<T> where T : class {
         }
 
         // if hash check passed, do hash signature validation.
-        var signer = new CryptSigner(signerCert, Oid.FromOidValue(signerInfo.HashAlgorithm.AlgorithmId.Value, OidGroup.HashAlgorithm));
+        using ICryptVerifier signer = CryptSigner.CreateVerifier(signerCert, Oid.FromOidValue(signerInfo.HashAlgorithm.AlgorithmId.Value, OidGroup.HashAlgorithm));
         Byte[] data = signerInfo.AuthenticatedAttributes.Encode();
         data[0] = 0x31;
         if (validOnly) {
