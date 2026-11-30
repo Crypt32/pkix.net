@@ -181,25 +181,32 @@ public class OCSPRequest {
         }
         URL = getOcspUrl(certs.Cast<X509Certificate2>());
     }
-    List<Byte> buildTbsRequest(X500DistinguishedName requester) {
-        var tbsRequest = new List<Byte>();
-        if (requester != null) {
-            var requesterName = new X509AlternativeName(X509AlternativeNamesEnum.DirectoryName, requester);
-            tbsRequest.AddRange(Asn1Utils.Encode(requesterName.RawData, 0xa1));
-        }
-        tbsRequest.AddRange(_requests.Encode());
+    // TBSRequest ::= SEQUENCE { requestorName [1] EXPLICIT GeneralName OPTIONAL, requestList, requestExtensions [2] EXPLICIT Extensions OPTIONAL }
+    Byte[] buildTbsRequest(X500DistinguishedName requester) {
         if (Nonce) {
             _extensions.Add(new X509NonceExtension());
-            Byte[] extensionsBytes = Asn1Utils.Encode(Extensions.Encode(), 162);
-            tbsRequest.AddRange(extensionsBytes);
             NonceValue = _extensions[_extensions.Count - 1].Format(false).Trim();
         }
-        return Asn1Utils.Encode(tbsRequest.ToArray(), 48).ToList();
+
+        return Asn1Builder.Create()
+            .AddSequence(x => {
+                if (requester is not null) {
+                    var requesterName = new X509AlternativeName(X509AlternativeNamesEnum.DirectoryName, requester);
+                    x.AddExplicit(1, y => y.AddDerData(requesterName.RawData));
+                }
+                x.AddDerData(_requests.Encode());
+                if (Nonce) {
+                    x.AddExplicit(2, y => y.AddDerData(Extensions.Encode()));
+                }
+
+                return x;
+            })
+            .GetEncoded();
     }
     void signRequest(X509Certificate2 signerCert) {
-        List<Byte> tbsRequest = buildTbsRequest(signerCert.SubjectName);
+        Byte[] tbsRequest = buildTbsRequest(signerCert.SubjectName);
         // the blob encodes the signature according to the key algorithm and builds the algorithm identifier
-        var blob = new SignedContentBlob(tbsRequest.ToArray(), ContentBlobType.ToBeSignedBlob);
+        var blob = new SignedContentBlob(tbsRequest, ContentBlobType.ToBeSignedBlob);
         using (CryptSigner signer = CryptSigner.CreateSigner(signerCert, signatureAlgID)) {
             blob.Sign(signer);
         }
@@ -209,11 +216,17 @@ public class OCSPRequest {
         } else {
             _signerChain.Add(signerCert);
         }
-        var signatureInfo = new List<Byte>(blob.SignatureAlgorithm.RawData);
-        signatureInfo.AddRange(blob.Signature.GetRawData());
-        signatureInfo.AddRange(Asn1Utils.Encode(_signerChain.Encode(), 0xa0));
-        tbsRequest.AddRange(Asn1Utils.Encode(Asn1Utils.Encode(signatureInfo.ToArray(), 48), 0xa0));
-        RawData = Asn1Utils.Encode(tbsRequest.ToArray(), 48);
+        // OCSPRequest ::= SEQUENCE { tbsRequest, optionalSignature [0] EXPLICIT Signature OPTIONAL }
+        // Signature ::= SEQUENCE { signatureAlgorithm, signature BIT STRING, certs [0] EXPLICIT SEQUENCE OF Certificate OPTIONAL }
+        RawData = Asn1Builder.Create()
+            .AddSequence(x => x
+                .AddDerData(tbsRequest)
+                .AddExplicit(0, y => y
+                    .AddSequence(z => z
+                        .AddDerData(blob.SignatureAlgorithm.RawData)
+                        .AddDerData(blob.Signature.GetRawData())
+                        .AddExplicit(0, w => w.AddDerData(_signerChain.Encode())))))
+            .GetEncoded();
     }
     void buildSignerCertChain() {
         var chain = new X509Chain {
@@ -358,7 +371,9 @@ public class OCSPRequest {
     /// After encoding, the object cannot be modified 
     /// </summary>
     public void Encode() {
-        RawData = Asn1Utils.Encode(buildTbsRequest(null).ToArray(), 48);
+        RawData = Asn1Builder.Create()
+            .AddSequence(x => x.AddDerData(buildTbsRequest(null)))
+            .GetEncoded();
     }
     /// <summary>
     /// Sends OCSP request (encoded raw data) to a OCSP responder specified in <see cref="URL"/>.
