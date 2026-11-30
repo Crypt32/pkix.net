@@ -15,9 +15,6 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="System.Security.Cryptography.Pkcs"/>
-    <!-- SysadminsLV.PKI is built for netstandard2.0 and references MLDsa/SlhDsa from this assembly. On net10.0 the SDK prunes
-         the transitive package, so a direct reference is required to keep the assembly in the output. -->
-    <PackageReference Include="Microsoft.Bcl.Cryptography"/>
   </ItemGroup>
 
   <ItemGroup>
