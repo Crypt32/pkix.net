@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Globalization;
 using System.IO;
@@ -45,7 +45,7 @@ public sealed class X509CRLEntry {
     /// </summary>
     /// <param name="rawData">ASN.1-encoded byte array.</param>
     /// <exception cref="ArgumentNullException">The <strong>rawData</strong> parameter is null reference.</exception>
-    /// <exception cref="InvalidDataException">The data do not contains valid CRL entry structure.</exception>
+    /// <exception cref="InvalidDataException">The data does not contain valid CRL entry structure.</exception>
     public X509CRLEntry(Byte[] rawData) {
         if (rawData == null) {
             throw new ArgumentNullException(nameof(rawData));
@@ -144,7 +144,7 @@ public sealed class X509CRLEntry {
         if (serialNumber.Length % 2 == 1) {
             serialNumber = "0" + serialNumber;
         }
-        SerialNumber = serialNumber.Replace(" ", null).ToLower();
+        SerialNumber = serialNumber.Replace(" ", null).ToLower(CultureInfo.InvariantCulture);
         RevocationDate = revocationDate;
         ReasonCode = reasonCode;
     }
@@ -155,7 +155,7 @@ public sealed class X509CRLEntry {
         }
         Int32 offset = asn.Offset;
         asn.MoveNext();
-        SerialNumber = new Asn1Integer(asn).GetDisplayValue();
+        SerialNumber = AsnFormatter.BinaryToString(asn.GetPayload(), EncodingType.HexRaw, EncodingFormat.NOCRLF);
         asn.MoveNextAndExpectTags(Asn1Type.UTCTime, Asn1Type.GeneralizedTime);
         switch (asn.Tag) {
             case (Byte)Asn1Type.UTCTime:
@@ -167,7 +167,7 @@ public sealed class X509CRLEntry {
         }
         if (asn.MoveNextSibling()) {
             // use high-performance extension decoder instead of generic one.
-            // Since CRLs may store a hundreds of thousands entries, this is
+            // Since CRLs may store a hundred of thousands entries, this is
             // pretty reasonable to save loops whenever possible.
             readCrlReasonCode(asn);
         }
