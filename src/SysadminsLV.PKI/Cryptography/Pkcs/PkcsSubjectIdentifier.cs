@@ -131,7 +131,7 @@ namespace SysadminsLV.PKI.Cryptography.Pkcs {
                     }
                     break;
                 case SubjectIdentifierType.IssuerAndSerialNumber:
-                    Value = new X509IssuerSerial(certificate.SubjectName, certificate.SerialNumber);
+                    Value = new X509IssuerSerial(certificate.IssuerName, certificate.SerialNumber);
                     break;
                 default:
                     throw new ArgumentException("Invalid CMS issuer identifier type.");
