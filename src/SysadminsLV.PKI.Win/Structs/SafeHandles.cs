@@ -57,13 +57,15 @@ public sealed class SafeUnmanagedContext<TStruct> : SafeHandleZeroOrMinusOneIsIn
     /// <inheritdoc />
     public SafeUnmanagedContext(TStruct Struct) : base(true) {
         IntPtr blobPtr = Marshal.AllocHGlobal(Marshal.SizeOf(Struct));
-        Marshal.StructureToPtr(Struct, blobPtr, true);
+        // the memory is not initialized, so there is nothing to delete. Using 'true' here frees garbage pointers and corrupts the heap.
+        Marshal.StructureToPtr(Struct, blobPtr, false);
         SetHandle(blobPtr);
     }
 
     /// <inheritdoc />
-    /// <remarks>This method does not release unmanaged resources held by the object referenced by this handle.</remarks>
+    /// <remarks>This method releases the structure memory and the memory of the marshaled structure members, such as strings.</remarks>
     protected override Boolean ReleaseHandle() {
+        Marshal.DestroyStructure<TStruct>(DangerousGetHandle());
         Marshal.FreeHGlobal(DangerousGetHandle());
         handle = IntPtr.Zero;
 
