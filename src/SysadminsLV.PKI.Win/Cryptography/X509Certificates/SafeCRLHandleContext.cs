@@ -24,7 +24,6 @@ namespace SysadminsLV.PKI.Cryptography.X509Certificates;
 ///     The immediate caller must have SecurityPermission/UnmanagedCode to use this type.
 /// </permission>
 [SecurityPermission(SecurityAction.LinkDemand, UnmanagedCode = true)]
-[HostProtection(SecurityAction.LinkDemand, MayLeakOnAbort = true)]
 public sealed class SafeCRLHandleContext : SafeHandleZeroOrMinusOneIsInvalid {
     /// <inheritdoc />
     public SafeCRLHandleContext() : base(true) { }
