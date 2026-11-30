@@ -131,6 +131,28 @@ public sealed class MLDsaKeyPair : AsymmetricKeyPair {
     internal static MLDsaKeyPair FromPrivateKey(MLDsa key) {
         return new MLDsaKeyPair(key, false);
     }
+    // raw (not SubjectPublicKeyInfo) public key, as used by composite keys
+    internal static MLDsaKeyPair FromRawPublicKey(Oid algorithm, Byte[] rawPublicKey) {
+        return new MLDsaKeyPair(MLDsa.ImportMLDsaPublicKey(getAlgorithm(algorithm), rawPublicKey), true);
+    }
+    // 32-byte seed, as used by composite keys
+    internal static MLDsaKeyPair FromPrivateSeed(Oid algorithm, Byte[] seed) {
+        return new MLDsaKeyPair(MLDsa.ImportMLDsaPrivateSeed(getAlgorithm(algorithm), seed), false);
+    }
+    internal Byte[] ExportRawPublicKey() {
+        return key.ExportMLDsaPublicKey();
+    }
+    // throws CryptographicException if the key was imported from an expanded key only.
+    internal Byte[] ExportPrivateSeed() {
+        return key.ExportMLDsaPrivateSeed();
+    }
+    // composite algorithms use ML-DSA with a non-empty context string
+    internal Byte[] SignWithContext(Byte[] data, Byte[] context) {
+        return key.SignData(data, context);
+    }
+    internal Boolean VerifyWithContext(Byte[] data, Byte[] signature, Byte[] context) {
+        return key.VerifyData(data, signature, context);
+    }
 
     /// <summary>
     /// Exports the public key as an ASN.1-encoded <strong>SubjectPublicKeyInfo</strong>.
