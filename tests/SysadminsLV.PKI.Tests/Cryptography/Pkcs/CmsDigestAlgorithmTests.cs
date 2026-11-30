@@ -40,7 +40,7 @@ public class CmsDigestAlgorithmTests {
         }
     }
 
-    // CheckSignature can't be used here, because it fails to look up the signer certificate (pre-existing issue in X509IssuerSerial decoding).
+
     static void assertSignatureIsValid(DefaultSignedPkcs7 cms, X509Certificate2 cert) {
         PkcsSignerInfo signerInfo = cms.SignerInfos[0];
         using ICryptVerifier verifier = CryptSigner.CreateVerifier(cert, Oid.FromOidValue(signerInfo.HashAlgorithm.AlgorithmId.Value!, OidGroup.HashAlgorithm));
@@ -73,6 +73,7 @@ public class CmsDigestAlgorithmTests {
         Assert.AreEqual(AlgorithmOid.ML_DSA_65, cms.SignerInfos[0].EncryptedHashAlgorithm.AlgorithmId.Value);
         Assert.IsTrue(cms.CheckHash(true));
         assertSignatureIsValid(cms, cert);
+        Assert.IsTrue(cms.CheckSignature(true, true));
     }
     [TestMethod]
     public void ClassicSignerTakesDigestAlgorithmFromSigner() {
@@ -85,6 +86,7 @@ public class CmsDigestAlgorithmTests {
         Assert.AreEqual(AlgorithmOid.SHA256, cms.SignerInfos[0].HashAlgorithm.AlgorithmId.Value);
         Assert.AreEqual(AlgorithmOid.SHA256, cms.DigestAlgorithms[0].AlgorithmId.Value);
         assertSignatureIsValid(cms, cert);
+        Assert.IsTrue(cms.CheckSignature(true, true));
     }
     [TestMethod]
     public void ClassicSignerRejectsDifferentDigestAlgorithm() {
