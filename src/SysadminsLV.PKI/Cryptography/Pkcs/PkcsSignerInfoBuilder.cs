@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,9 +18,9 @@ public sealed class PkcsSignerInfoBuilder {
 
     readonly Pkcs9AttributeObjectCollection _authAttributes = [];
     readonly Pkcs9AttributeObjectCollection _unauthAttributes = [];
-    AlgorithmIdentifier hashAlgId, pubKeyAlgId;
-    PkcsSubjectIdentifier signerCert;
-    Byte[] hashValue;
+    AlgorithmIdentifier? hashAlgId, pubKeyAlgId;
+    PkcsSubjectIdentifier? signerCert;
+    Byte[]? hashValue;
 
     /// <summary>
     /// Initializes a new instance of <strong>PkcsSignerInfoBuilder</strong> class.
@@ -58,7 +59,13 @@ public sealed class PkcsSignerInfoBuilder {
     /// <summary>
     ///     Gets or sets the object identifier that identifies the content type.
     /// </summary>
-    public Oid ContentType { get; set; }
+    public Oid? ContentType { get; set; }
+    /// <summary>
+    ///     Gets or sets the hash algorithm that is used to compute the <strong>message-digest</strong> attribute. This property is
+    ///     optional for signers that have a hash algorithm (RSA, ECDSA, DSA): the digest algorithm is taken from the signer. It is
+    ///     required for signers that don't use a separate hash (ML-DSA, SLH-DSA), see RFC 9882.
+    /// </summary>
+    public Oid? DigestAlgorithm { get; set; }
     /// <summary>
     ///		Gets the <see cref="Pkcs9AttributeObjectCollection"/> collection of signed attributes that is associated with
     ///		the signer information. Signed attributes are signed along with the rest of the message content.
@@ -98,17 +105,20 @@ public sealed class PkcsSignerInfoBuilder {
     }
 
     void prepareSigning(Byte[] content) {
+        if (ContentType is null) {
+            throw new InvalidOperationException($"The {nameof(ContentType)} property is not set.");
+        }
         addContentInfoAttribute();
         addMessageDigestAttribute(content);
     }
     void addContentInfoAttribute() {
         if (AuthenticatedAttributes[CONTENT_TYPE] == null) {
-            AddAuthenticatedAttribute(new Pkcs9AttributeObject(new Oid(CONTENT_TYPE), new Asn1ObjectIdentifier(ContentType).GetRawData()));
+            AddAuthenticatedAttribute(new Pkcs9AttributeObject(new Oid(CONTENT_TYPE), new Asn1ObjectIdentifier(ContentType!).GetRawData()));
         }
     }
     void addMessageDigestAttribute(Byte[] content) {
         if (_authAttributes.All(x => x.Oid.Value != MESSAGE_DIGEST)) {
-            using var hasher = HashAlgorithm.Create(new Oid(hashAlgId.AlgorithmId.Value).FriendlyName);
+            using var hasher = HashAlgorithm.Create(new Oid(hashAlgId!.AlgorithmId.Value).FriendlyName);
             if (hasher == null) {
                 throw new ArgumentException("Specified hash algorithm is not valid hashing algorithm");
             }
@@ -116,10 +126,24 @@ public sealed class PkcsSignerInfoBuilder {
             AddAuthenticatedAttribute(new Pkcs9AttributeObject(new Oid(MESSAGE_DIGEST), attrValue));
         }
     }
+    // RFC 9882: the digest of the content (message-digest attribute) is independent from the signature algorithm for
+    // algorithms that don't use a separate hash (ML-DSA, SLH-DSA), so the digest algorithm must be specified explicitly.
+    // Signers that have a hash algorithm (RSA, ECDSA, DSA, composite) bind the digest to it.
+    Oid resolveDigestAlgorithm(ICryptSigner messageSigner) {
+        Oid? signerHash = messageSigner.HashingAlgorithm;
+        if (DigestAlgorithm is null) {
+            return signerHash
+                   ?? throw new InvalidOperationException($"The signer's algorithm ({messageSigner.PublicKeyAlgorithm.Format(true)}) doesn't define a digest algorithm. Set the '{nameof(DigestAlgorithm)}' property.");
+        }
+        Oid.FromOidValue(DigestAlgorithm.Value!, OidGroup.HashAlgorithm);
+        if (signerHash is not null && signerHash.Value != DigestAlgorithm.Value) {
+            throw new NotSupportedException($"The digest algorithm '{DigestAlgorithm.Format(true)}' differs from the signer's hash algorithm '{signerHash.Format(true)}'. A custom digest algorithm is allowed only for signers without hash algorithm.");
+        }
+
+        return DigestAlgorithm;
+    }
     void signContent(ICryptSigner messageSigner, Byte[] content) {
-        // TODO: signers without a hash algorithm (ML-DSA, SLH-DSA) need an explicit digest algorithm, which is not implemented yet.
-        Oid hashAlgorithm = messageSigner.HashingAlgorithm
-                            ?? throw new NotSupportedException("CMS requires a digest algorithm, which is taken from the signer's hash algorithm. This signer has none (for example, ML-DSA), and specifying a digest algorithm explicitly is not implemented yet.");
+        Oid hashAlgorithm = resolveDigestAlgorithm(messageSigner);
         hashAlgId = new AlgorithmIdentifier(hashAlgorithm, Array.Empty<Byte>());
         pubKeyAlgId = new AlgorithmIdentifier(messageSigner.PublicKeyAlgorithm, Array.Empty<Byte>());
         prepareSigning(content);
@@ -192,17 +216,17 @@ public sealed class PkcsSignerInfoBuilder {
         // version
         Asn1Builder builder = Asn1Builder.Create().AddInteger(Version);
         // signerIdentifier
-        builder.AddDerData(signerCert.Encode());
+        builder.AddDerData(signerCert!.Encode());
         // digestAlgorithm
-        builder.AddDerData(hashAlgId.RawData);
+        builder.AddDerData(hashAlgId!.RawData);
         // authenticatedAttributes
         if (_authAttributes.Any()) {
             builder.AddExplicit(0, _authAttributes.Encode(), false);
         }
         // digestEncryptionAlgorithm
-        builder.AddDerData(pubKeyAlgId.RawData);
+        builder.AddDerData(pubKeyAlgId!.RawData);
         // encryptedDigest
-        builder.AddOctetString(hashValue);
+        builder.AddOctetString(hashValue!);
         // unauthenticatedAttributes
         if (_unauthAttributes.Any()) {
             builder.AddExplicit(1, UnauthenticatedAttributes.Encode(), false);

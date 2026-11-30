@@ -155,8 +155,13 @@ public sealed class SignedCmsBuilder {
     ///     Signing certificate chain to add to CMS. This parameter is optional. If not specified, only leaf (signing) certificate
     ///     is added to <see cref="Certificates"/> collection and signed message.
     /// </param>
+    /// <param name="digestAlgorithm">
+    ///     Hash algorithm for the content digest. Optional for signers that have a hash algorithm (RSA, ECDSA, DSA), required
+    ///     for signers that don't (ML-DSA, SLH-DSA), see RFC 9882.
+    /// </param>
     /// <exception cref="InvalidOperationException">
-    ///     No data to sign was passed in the constructor.
+    ///     No data to sign was passed in the constructor, or the signer has no hash algorithm and <strong>digestAlgorithm</strong>
+    ///     is not specified.
     /// </exception>
     /// <returns>
     ///     An instance of <see cref="DefaultSignedPkcs7"/> class that represents signed CMS message.
@@ -164,14 +169,20 @@ public sealed class SignedCmsBuilder {
     /// <remarks>
     ///     You can call this method multiple times to attach multiple signatures to signed CMS message.
     /// </remarks>
-    public DefaultSignedPkcs7 Sign(ICryptSigner signer, X509Certificate2Collection chain = null) {
+    public DefaultSignedPkcs7 Sign(ICryptSigner signer, X509Certificate2Collection chain = null, Oid digestAlgorithm = null) {
         if (_content == null || _content.Length == 0) {
             throw new InvalidOperationException("There is no data to sign.");
         }
         var builder = new PkcsSignerInfoBuilder {
-            ContentType = ContentType
+            ContentType = ContentType,
+            DigestAlgorithm = digestAlgorithm
         };
-        SignerInfos.Add(builder.Sign(signer, _content));
+        PkcsSignerInfo signerInfo = builder.Sign(signer, _content);
+        SignerInfos.Add(signerInfo);
+        // digestAlgorithms must list the digest algorithm of every signer (RFC 5652 §5.1)
+        if (DigestAlgorithms[signerInfo.HashAlgorithm.AlgorithmId.Value] is null) {
+            DigestAlgorithms.Add(signerInfo.HashAlgorithm);
+        }
         var certs = new List<X509Certificate2>(new[] { signer.SignerCertificate });
         if (chain != null) {
             certs.AddRange(chain.Cast<X509Certificate2>());
