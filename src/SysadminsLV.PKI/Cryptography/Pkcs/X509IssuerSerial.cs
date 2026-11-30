@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography.X509Certificates;
 using SysadminsLV.Asn1Parser;
 
@@ -60,12 +61,20 @@ namespace SysadminsLV.PKI.Cryptography.Pkcs {
             asn.MoveNext();
             IssuerName = new X500DistinguishedName(asn.GetTagRawData());
             asn.MoveNextSiblingAndExpectTags(Asn1Type.INTEGER);
-            SerialNumber = AsnFormatter.BinaryToString(asn);
+            // the serial number is the INTEGER payload (without tag and length) in the same format as X509Certificate2.SerialNumber:
+            // upper-case hex without leading zero bytes.
+            Byte[] serial = asn.GetPayload().SkipWhile(x => x == 0).ToArray();
+            SerialNumber = serial.Length == 0 ? "00" : BitConverter.ToString(serial).Replace("-", String.Empty);
             _rawData.AddRange(rawData);
         }
         void encode() {
             var rawData = new List<Byte>(IssuerName.RawData);
-            rawData.AddRange(Asn1Utils.Encode(AsnFormatter.StringToBinary(SerialNumber, EncodingType.HexRaw), (Byte)Asn1Type.INTEGER));
+            Byte[] serial = AsnFormatter.StringToBinary(SerialNumber, EncodingType.HexRaw);
+            // INTEGER is signed: prepend zero byte if the high bit is set.
+            if (serial.Length == 0 || (serial[0] & 0x80) != 0) {
+                serial = [0, .. serial];
+            }
+            rawData.AddRange(Asn1Utils.Encode(serial, (Byte)Asn1Type.INTEGER));
             _rawData.AddRange(Asn1Utils.Encode(rawData.ToArray(), 48));
         }
     }
