@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
@@ -194,7 +194,7 @@ public class OCSPResponse {
         var tbsResponseData = new Asn1Reader(tbsResponseBytes);
         tbsResponseData.MoveNext();
         if (tbsResponseData.Tag == 160) {
-            var aversion = new Asn1Reader(tbsResponseData);
+            var aversion = tbsResponseData.GetReader();
             aversion.MoveNext();
             Version = aversion.GetPayload()[0] + 1;
             tbsResponseData.MoveNextSibling();
@@ -234,7 +234,7 @@ public class OCSPResponse {
         responses.MoveNext();
         Int32 Offset;
         do {
-            var response = new Asn1Reader(responses);
+            var response = responses.GetReader();
             Offset = response.NextSiblingOffset;
             _responses.Add(new OCSPSingleResponse(response));
             if (Request != null) {
