@@ -111,7 +111,12 @@ public sealed class RsaPublicKey : AsymmetricKeyPair {
             Modulus = Modulus,
             Exponent = PublicExponent
         };
+#if NETFRAMEWORK
+        // RSA.Create() returns RSACryptoServiceProvider on .NET Framework, which doesn't support RSASSA-PSS.
+        rsaKey = new RSACng();
+#else
         rsaKey = RSA.Create();
+#endif
         rsaKey.ImportParameters(rsaParams);
         return rsaKey;
     }

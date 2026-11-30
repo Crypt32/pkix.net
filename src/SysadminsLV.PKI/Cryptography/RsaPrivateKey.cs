@@ -102,7 +102,12 @@ public sealed class RsaPrivateKey : AsymmetricKeyPair {
         // coefficient: InverseQ
         asn.MoveNextAndExpectTags(Asn1Type.INTEGER);
         rsaParameters.InverseQ = DecodePositiveInteger(asn.GetPayload());
+#if NETFRAMEWORK
+        // RSA.Create() returns RSACryptoServiceProvider on .NET Framework, which doesn't support RSASSA-PSS.
+        rsaKey = new RSACng();
+#else
         rsaKey = RSA.Create();
+#endif
         rsaKey.ImportParameters(rsaParameters);
     }
 
