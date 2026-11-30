@@ -70,7 +70,7 @@ public class X509CTLTests {
             builder.Entries.Add(new X509CertificateTrustListEntry(cert, builder.HashAlgorithm));
         }
         store.Close();
-        var signer = new CryptSigner(signerCert, Oid.FromOidValue(AlgorithmOid.SHA256, OidGroup.HashAlgorithm));
+        var signer = CryptSigner.CreateSigner(signerCert, Oid.FromOidValue(AlgorithmOid.SHA256, OidGroup.HashAlgorithm));
         ctl = builder.Sign(signer, null);
     }
 }
