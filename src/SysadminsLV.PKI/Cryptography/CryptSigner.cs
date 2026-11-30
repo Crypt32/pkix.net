@@ -493,6 +493,10 @@ public class CryptSigner : ICryptSigner {
             case AlgorithmOid.SLH_DSA_SHAKE_256F:
                 return acquireSlhDsaPrivateKey(certificate);
             default:
+                if (SignatureSchemeRegistry.FindComposite(PublicKeyAlgorithm.Value!) is not null) {
+                    throw new NotSupportedException("Composite ML-DSA private keys can't be acquired from certificates yet. Use a signer that is created from a CompositeKeyPair class.");
+                }
+
                 return null;
         }
     }
