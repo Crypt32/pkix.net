@@ -135,6 +135,11 @@ public sealed class SlhDsaKeyPair : AsymmetricKeyPair {
         return new SlhDsaKeyPair(SlhDsa.ImportPkcs8PrivateKey(rawData), false);
     }
 
+    // wraps a key that contains a private key, for example, the one that is acquired from a certificate. Takes ownership of the key.
+    internal static SlhDsaKeyPair FromPrivateKey(SlhDsa key) {
+        return new SlhDsaKeyPair(key, false);
+    }
+
     /// <summary>
     /// Exports the public key as an ASN.1-encoded <strong>SubjectPublicKeyInfo</strong>.
     /// </summary>
