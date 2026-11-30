@@ -292,13 +292,11 @@ public class OCSPResponse {
             }
         }
         if (_signingCerts.Count > 0) {
-            using var signerInfo = new CryptSigner(_signingCerts[0], responseTbs.SignatureAlgorithm.AlgorithmId);
-            SignatureIsValid = signerInfo.VerifyData(responseTbs.ToBeSignedData, responseTbs.Signature.Value);
+            SignatureIsValid = CryptSigner.VerifyData(responseTbs, _signingCerts[0].PublicKey);
         } else {
             findCertInStore();
             if (_signingCerts.Count > 0) {
-                using var signerInfo = new CryptSigner(_signingCerts[0], responseTbs.SignatureAlgorithm.AlgorithmId);
-                SignatureIsValid = signerInfo.VerifyData(responseTbs.ToBeSignedData, responseTbs.Signature.Value);
+                SignatureIsValid = CryptSigner.VerifyData(responseTbs, _signingCerts[0].PublicKey);
             } else {
                 ResponseErrorInformation |= OCSPResponseComplianceError.MissingCert;
             }
