@@ -198,10 +198,10 @@ public class OCSPRequest {
     }
     void signRequest(X509Certificate2 signerCert) {
         List<Byte> tbsRequest = buildTbsRequest(signerCert.SubjectName);
-        Byte[] signature;
-
-        using (var signerInfo = new CryptSigner(signerCert, signatureAlgID)) {
-            signature = signerInfo.SignData(tbsRequest.ToArray());
+        // the blob encodes the signature according to the key algorithm and builds the algorithm identifier
+        var blob = new SignedContentBlob(tbsRequest.ToArray(), ContentBlobType.ToBeSignedBlob);
+        using (CryptSigner signer = CryptSigner.CreateSigner(signerCert, signatureAlgID)) {
+            blob.Sign(signer);
         }
         SignerCertificate = signerCert;
         if (includeFullSigChain) {
@@ -209,9 +209,8 @@ public class OCSPRequest {
         } else {
             _signerChain.Add(signerCert);
         }
-        var algId = new AlgorithmIdentifier(signatureAlgID, Array.Empty<Byte>());
-        var signatureInfo = new List<Byte>(algId.RawData);
-        signatureInfo.AddRange(new Asn1BitString(signature, false).GetRawData());
+        var signatureInfo = new List<Byte>(blob.SignatureAlgorithm.RawData);
+        signatureInfo.AddRange(blob.Signature.GetRawData());
         signatureInfo.AddRange(Asn1Utils.Encode(_signerChain.Encode(), 0xa0));
         tbsRequest.AddRange(Asn1Utils.Encode(Asn1Utils.Encode(signatureInfo.ToArray(), 48), 0xa0));
         RawData = Asn1Utils.Encode(tbsRequest.ToArray(), 48);
