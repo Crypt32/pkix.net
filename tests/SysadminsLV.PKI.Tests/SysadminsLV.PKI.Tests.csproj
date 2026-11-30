@@ -30,6 +30,8 @@
   <ItemGroup>
     <!-- known-answer vectors of RFC 10073, copied from https://github.com/lamps-wg/draft-composite-sigs/blob/main/src/testvectors.json -->
     <None Include="Cryptography\TestData\composite-mldsa-testvectors.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- examples from Appendix C of RFC 9881 (ML-DSA in X.509): private keys, public keys and self-signed certificates -->
+    <None Include="Cryptography\TestData\rfc9881-examples.pem" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
