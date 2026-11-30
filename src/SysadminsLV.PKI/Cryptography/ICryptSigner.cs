@@ -5,38 +5,14 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace SysadminsLV.PKI.Cryptography;
 /// <summary>
-/// Represents cryptographic message signing object contract.
+/// Represents cryptographic message signing object contract. Signing object is a signature validation object that
+/// can also sign data.
 /// </summary>
-public interface ICryptSigner {
+public interface ICryptSigner : ICryptVerifier {
     /// <summary>
     /// Gets the certificate associated with the current instance of <strong>MessageSigner</strong>.
     /// </summary>
     X509Certificate2? SignerCertificate { get; }
-    /// <summary>
-    /// Gets public key algorithm.
-    /// </summary>
-    Oid PublicKeyAlgorithm { get; }
-    /// <summary>
-    /// Gets or sets the hashing algorithm that is used to calculate the hash during signing or signature verification
-    /// processes.
-    /// </summary>
-    /// <exception cref="ArgumentNullException">The value is null.</exception>
-    /// <remarks>
-    /// The getter returns <strong>null</strong> if the signature algorithm doesn't use a separate hash algorithm, for example
-    /// ML-DSA and SLH-DSA, which hash the message internally. The setter doesn't accept null.
-    /// </remarks>
-    Oid? HashingAlgorithm { get; set; }
-    /// <summary>
-    /// Gets resulting signature algorithm identifier.
-    /// </summary>
-    Oid SignatureAlgorithm { get; }
-    /// <summary>
-    /// Gets or sets the signature scheme of the signer: signature algorithm, its parameters and the hash algorithm.
-    /// The scheme replaces <see cref="PaddingScheme"/> and <see cref="PssSaltByteCount"/>. Assigning <strong>null</strong>
-    /// resets the signer to the default scheme of the key algorithm.
-    /// </summary>
-    /// <exception cref="NotSupportedException">The scheme is not applicable to the signer's key algorithm.</exception>
-    SignatureScheme SignatureScheme { get; set; }
     /// <summary>
     /// Gets or sets signature padding scheme for RSA signature creation and validation.
     /// Default is <strong>PKCS1</strong>.
@@ -66,31 +42,6 @@ public interface ICryptSigner {
     /// <returns>Raw signature.</returns>
     [Obsolete("Use SignData instead. Signing pre-computed hashes is not supported by all signature algorithms.")]
     Byte[] SignHash(Byte[] hash);
-    /// <summary>
-    /// Verifies that the specified signature matches the specified hash.
-    /// </summary>
-    /// <param name="message">The data that was signed.</param>
-    /// <param name="signature">The signature data to be verified.</param>
-    /// <exception cref="ArgumentNullException">
-    /// <strong>message</strong> or <strong>signature</strong> parameter is null.
-    /// </exception>
-    /// <returns>
-    /// <strong>True</strong> if hash matches the one stored in signature, otherwise <strong>False</strong>.
-    /// </returns>
-    Boolean VerifyData(Byte[] message, Byte[] signature);
-    /// <summary>
-    /// Verifies that the specified signature matches the specified hash.
-    /// </summary>
-    /// <param name="hash">The hash value of the signed data.</param>
-    /// <param name="signature">The signature data to be verified.</param>
-    /// <exception cref="ArgumentNullException">
-    /// <strong>hash</strong> or <strong>signature</strong> parameter is null.
-    /// </exception>
-    /// <returns>
-    /// <strong>True</strong> if hash matches the one stored in signature, otherwise <strong>False</strong>.
-    /// </returns>
-    [Obsolete("Use VerifyData instead. Verifying pre-computed hashes is not supported by all signature algorithms.")]
-    Boolean VerifyHash(Byte[] hash, Byte[] signature);
     /// <summary>
     /// Gets ASN-encoded algorithm identifier based on current configuration.
     /// </summary>
