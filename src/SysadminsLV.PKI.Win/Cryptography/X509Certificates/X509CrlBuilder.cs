@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -9,6 +9,7 @@ using SysadminsLV.Asn1Parser.Universal;
 using SysadminsLV.PKI.Cryptography;
 using SysadminsLV.PKI.Cryptography.X509Certificates;
 using SysadminsLV.PKI.Utils;
+using X509AuthorityKeyIdentifierExtension = SysadminsLV.PKI.Cryptography.X509Certificates.X509AuthorityKeyIdentifierExtension;
 
 namespace SysadminsLV.PKI.Win.Cryptography.X509Certificates;
 
@@ -184,7 +185,7 @@ public class X509CrlBuilder {
     /// </param>
     /// <returns>An instance of generated CRL object.</returns>
     public X509CRL2 BuildAndHash(X509Certificate2 hasherInfo) {
-        var dummyBlob = new SignedContentBlob(new Byte[] { 0 }, ContentBlobType.ToBeSignedBlob);
+        var dummyBlob = new SignedContentBlob([0], ContentBlobType.ToBeSignedBlob);
         dummyBlob.Hash(HashingAlgorithm);
         List<Byte> tbs = buildTbs(dummyBlob.SignatureAlgorithm.RawData, hasherInfo);
         var blob = new SignedContentBlob(tbs.ToArray(), ContentBlobType.ToBeSignedBlob);
@@ -200,7 +201,7 @@ public class X509CrlBuilder {
         if (signerInfo == null) { throw new ArgumentNullException(nameof(signerInfo)); }
 
         // create dummy blob, sign/hash it to get proper encoded signature algorithm identifier.
-        var dummyBlob = new SignedContentBlob(new Byte[] { 0 }, ContentBlobType.ToBeSignedBlob);
+        var dummyBlob = new SignedContentBlob([0], ContentBlobType.ToBeSignedBlob);
         dummyBlob.Sign(signerInfo);
         // generate tbs
         List<Byte> tbs = buildTbs(dummyBlob.SignatureAlgorithm.RawData, signerInfo.SignerCertificate);

@@ -18,7 +18,6 @@ namespace SysadminsLV.PKI.Structs;
 ///     The immediate caller must have SecurityPermission/UnmanagedCode to use this type.
 /// </permission>
 [SecurityPermission(SecurityAction.LinkDemand, UnmanagedCode = true)]
-[HostProtection(SecurityAction.LinkDemand, MayLeakOnAbort = true)]
 public sealed class SafeUnmanagedContext : SafeHandleZeroOrMinusOneIsInvalid {
     SafeUnmanagedContext() : base(false) { }
     /// <inheritdoc />
@@ -52,7 +51,6 @@ public sealed class SafeUnmanagedContext : SafeHandleZeroOrMinusOneIsInvalid {
 ///     The immediate caller must have SecurityPermission/UnmanagedCode to use this type.
 /// </permission>
 [SecurityPermission(SecurityAction.LinkDemand, UnmanagedCode = true)]
-[HostProtection(SecurityAction.LinkDemand, MayLeakOnAbort = true)]
 public sealed class SafeUnmanagedContext<TStruct> : SafeHandleZeroOrMinusOneIsInvalid where TStruct : struct {
     /// <inheritdoc />
     public SafeUnmanagedContext(TStruct Struct) : base(true) {
@@ -92,7 +90,6 @@ public sealed class SafeUnmanagedContext<TStruct> : SafeHandleZeroOrMinusOneIsIn
 ///     The immediate caller must have SecurityPermission/UnmanagedCode to use this type.
 /// </permission>
 [SecurityPermission(SecurityAction.LinkDemand, UnmanagedCode = true)]
-[HostProtection(SecurityAction.LinkDemand, MayLeakOnAbort = true)]
 public sealed class SafeCryptoApiBlobContext : SafeHandleZeroOrMinusOneIsInvalid {
     /// <inheritdoc />
     internal SafeCryptoApiBlobContext(Wincrypt.CRYPTOAPI_BLOB blob) : base(true) {
