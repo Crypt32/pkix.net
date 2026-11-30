@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.DirectoryServices;
@@ -201,7 +201,7 @@ public sealed class DsCertificateTemplate : IAdcsCertificateTemplate {
         }
         ExtensionBasicConstraintsPathLength = props.GetDsScalarValue<Int32>(DsUtils.PropPkiPathLength);
         Byte[] keyUsagesBytes = props.GetDsCollectionValue<Byte>(DsUtils.PropPkiKeyUsage);
-        ExtensionKeyUsages = (X509KeyUsageFlags)Convert.ToInt16(String.Join("", keyUsagesBytes.Reverse().Select(x => $"{x:x2}").ToArray()), 16);
+        ExtensionKeyUsages = (X509KeyUsageFlags)Convert.ToInt16(String.Join("", keyUsagesBytes.Cast<Byte>().Reverse().Select(x => $"{x:x2}").ToArray()), 16);
         ExtendedProperties.Add(DsUtils.PropWhenChanged, props.GetDsScalarValue<DateTime>(DsUtils.PropWhenChanged));
         ExtendedProperties.Add(DsUtils.PropDN, ldapPath.Replace("LDAP://", null));
         ExtendedProperties.Add(DsUtils.PropAcl, props[DsUtils.PropAcl]);
