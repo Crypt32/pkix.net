@@ -1,6 +1,6 @@
 #nullable enable
 using System;
-using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -9,40 +9,51 @@ namespace SysadminsLV.PKI.Cryptography;
 /// <summary>
 /// Represents a cross-platform digital signature generator and validator.
 /// </summary>
-public class CryptSigner : ICryptSigner, IDisposable {
+public class CryptSigner : ICryptSigner {
     const String DEFAULT_HASH_ALG = AlgorithmOid.SHA256;
 
-    readonly Boolean ownsKeyPairs;
+    readonly Boolean _ownsKeyPairs;
     AsymmetricKeyPair? pubKeyPair, privKeyPair;
     SignatureScheme scheme;
-    KeyType keyType;
 
+    Boolean isRsa => PublicKeyAlgorithm.Value == AlgorithmOid.RSA;
+
+    CryptSigner(
+        AsymmetricKeyPair keyPair,
+        SignatureScheme? signatureScheme,
+        Oid? hashingAlgorithm,
+        X509Certificate2? certificate,
+        Boolean ownsKeyPairs) {
+        _ownsKeyPairs = ownsKeyPairs;
+        SignerCertificate = certificate;
+        PublicKeyAlgorithm = setKeyPair(keyPair);
+        try {
+            scheme = signatureScheme is null
+                ? keyPair.CreateSignatureScheme(resolveHashAlgorithm(hashingAlgorithm))
+                : validateScheme(signatureScheme);
+        } catch {
+            // do not leak the key pair that was created for the signer
+            if (ownsKeyPairs) {
+                keyPair.Dispose();
+            }
+
+            throw;
+        }
+    }
     /// <summary>
     /// Initializes a new instance of <strong>CryptSigner</strong> from an asymmetric key pair and optional
     /// hashing algorithm.
     /// </summary>
     /// <param name="keyPair">An asymmetric key instance.</param>
-    /// <param name="hashingAlgorithm">
-    /// Optional hashing algorithm. Default is <strong>SHA256</strong>. The default signature scheme of the key
-    /// algorithm is used: PKCS#1 v1.5 for RSA, plain ECDSA and DSA. A signature algorithm identifier, such as
-    /// <strong>sha256RSA</strong>, is accepted too: only its hash algorithm is used.
-    /// </param>
-    /// <exception cref="ArgumentNullException">
-    ///     <strong>keyPair</strong> parameter is null.
-    /// </exception>
+    /// <param name="hashingAlgorithm">Optional hashing algorithm. Default is <strong>SHA256</strong>.</param>
+    /// <exception cref="ArgumentNullException"><strong>keyPair</strong> parameter is null.</exception>
     /// <exception cref="ArgumentException">
     ///     <strong>hashingAlgorithm</strong> is not a valid hash algorithm or signature algorithm identifier.
     /// </exception>
     /// <remarks>The signer doesn't take ownership of <strong>keyPair</strong>. The caller is responsible for disposing it.</remarks>
-    public CryptSigner(AsymmetricKeyPair keyPair, Oid? hashingAlgorithm = null) {
-        if (keyPair is null) {
-            throw new ArgumentNullException(nameof(keyPair));
-        }
-
-        ownsKeyPairs = false;
-        PublicKeyAlgorithm = setKeyPair(keyPair);
-        scheme = keyPair.CreateSignatureScheme(resolveHashAlgorithm(hashingAlgorithm));
-    }
+    [Obsolete("Use CryptSigner.CreateSigner or CryptSigner.CreateVerifier instead.")]
+    public CryptSigner(AsymmetricKeyPair keyPair, Oid? hashingAlgorithm = null)
+        : this(requireKeyPair(keyPair), null, hashingAlgorithm, null, false) { }
     /// <summary>
     /// Initializes a new instance of <strong>CryptSigner</strong> from an asymmetric key pair and a signature scheme.
     /// </summary>
@@ -51,56 +62,25 @@ public class CryptSigner : ICryptSigner, IDisposable {
     /// <exception cref="ArgumentNullException">
     ///     <strong>keyPair</strong> or <strong>signatureScheme</strong> parameter is null.
     /// </exception>
-    /// <exception cref="NotSupportedException">
-    /// The scheme is not applicable to the key algorithm.
-    /// </exception>
+    /// <exception cref="NotSupportedException">The scheme is not applicable to the key algorithm.</exception>
     /// <remarks>The signer doesn't take ownership of <strong>keyPair</strong>. The caller is responsible for disposing it.</remarks>
-    public CryptSigner(AsymmetricKeyPair keyPair, SignatureScheme signatureScheme) {
-        if (keyPair is null) {
-            throw new ArgumentNullException(nameof(keyPair));
-        }
-        if (signatureScheme is null) {
-            throw new ArgumentNullException(nameof(signatureScheme));
-        }
-
-        ownsKeyPairs = false;
-        PublicKeyAlgorithm = setKeyPair(keyPair);
-        scheme = validateScheme(signatureScheme);
-    }
+    [Obsolete("Use CryptSigner.CreateSigner or CryptSigner.CreateVerifier instead.")]
+    public CryptSigner(AsymmetricKeyPair keyPair, SignatureScheme signatureScheme)
+        : this(requireKeyPair(keyPair), requireScheme(signatureScheme), null, null, false) { }
     /// <summary>
     /// Initializes a new instance of the <strong>CryptSigner</strong> class from signer certificate and
     /// client-provided hash algorithm.
     /// </summary>
     /// <param name="certificate">Signer certificate with associated private key.</param>
-    /// <param name="hashingAlgorithm">
-    /// Hash algorithm that is used to calculate the hash during signing or signature verification
-    /// processes. Default is <strong>SHA256</strong>.
-    /// </param>
+    /// <param name="hashingAlgorithm">Optional hash algorithm. Default is <strong>SHA256</strong>.</param>
     /// <exception cref="ArgumentException">
     ///     <strong>hashingAlgorithm</strong> parameter contains invalid hash algorithm identifier.
     /// </exception>
-    /// <exception cref="ArgumentNullException">
-    /// <strong>certificate</strong> parameter is null.
-    /// </exception>
-    /// <remarks>
-    /// Currently, the following hash algorithms are supported:
-    /// <list type="bullet">
-    ///     <item>MD5</item>
-    ///     <item>SHA1</item>
-    ///     <item>SHA256</item>
-    ///     <item>SHA384</item>
-    ///     <item>SHA512</item>
-    /// </list>
-    /// Hash algorithm is ignored for DSA keys and is automatically set to 'SHA1'.
-    /// </remarks>
-    public CryptSigner(X509Certificate2 certificate, Oid? hashingAlgorithm = null) {
-        SignerCertificate = certificate ?? throw new ArgumentNullException(nameof(certificate));
-
-        ownsKeyPairs = true;
-        AsymmetricKeyPair keyPair = certificate.PublicKey.GetAsymmetricKeyPair();
-        PublicKeyAlgorithm = setKeyPair(keyPair);
-        scheme = keyPair.CreateSignatureScheme(resolveHashAlgorithm(hashingAlgorithm));
-    }
+    /// <exception cref="ArgumentNullException"><strong>certificate</strong> parameter is null.</exception>
+    /// <remarks>Hash algorithm is ignored for DSA keys and is automatically set to 'SHA1'.</remarks>
+    [Obsolete("Use CryptSigner.CreateSigner or CryptSigner.CreateVerifier instead.")]
+    public CryptSigner(X509Certificate2 certificate, Oid? hashingAlgorithm = null)
+        : this(getKeyPair(certificate), null, hashingAlgorithm, certificate, true) { }
     /// <summary>
     /// Initializes a new instance of the <strong>CryptSigner</strong> class from signer certificate and a signature scheme.
     /// </summary>
@@ -112,15 +92,189 @@ public class CryptSigner : ICryptSigner, IDisposable {
     /// <exception cref="NotSupportedException">
     /// The scheme is not applicable to the key algorithm of the certificate.
     /// </exception>
-    public CryptSigner(X509Certificate2 certificate, SignatureScheme signatureScheme) {
-        if (signatureScheme is null) {
-            throw new ArgumentNullException(nameof(signatureScheme));
-        }
-        SignerCertificate = certificate ?? throw new ArgumentNullException(nameof(certificate));
+    [Obsolete("Use CryptSigner.CreateSigner or CryptSigner.CreateVerifier instead.")]
+    public CryptSigner(X509Certificate2 certificate, SignatureScheme signatureScheme)
+        : this(getKeyPair(certificate), requireScheme(signatureScheme), null, certificate, true) { }
 
-        ownsKeyPairs = true;
-        PublicKeyAlgorithm = setKeyPair(certificate.PublicKey.GetAsymmetricKeyPair());
-        scheme = validateScheme(signatureScheme);
+    static AsymmetricKeyPair requireKeyPair(AsymmetricKeyPair? keyPair) {
+        return keyPair ?? throw new ArgumentNullException(nameof(keyPair));
+    }
+    static SignatureScheme requireScheme(SignatureScheme? signatureScheme) {
+        return signatureScheme ?? throw new ArgumentNullException(nameof(signatureScheme));
+    }
+    static AsymmetricKeyPair getKeyPair(X509Certificate2? certificate) {
+        if (certificate is null) {
+            throw new ArgumentNullException(nameof(certificate));
+        }
+
+        return certificate.PublicKey.GetAsymmetricKeyPair();
+    }
+
+    /// <summary>
+    /// Creates a signer from an asymmetric key pair that contains a private key.
+    /// </summary>
+    /// <param name="keyPair">An asymmetric key pair.</param>
+    /// <param name="hashAlgorithm">
+    /// Optional hash algorithm. Default is <strong>SHA256</strong>. The default signature scheme of the key
+    /// algorithm is used: PKCS#1 v1.5 for RSA, plain ECDSA and DSA. A signature algorithm identifier, such as
+    /// <strong>sha256RSA</strong>, is accepted too: only its hash algorithm is used. The parameter is ignored by
+    /// algorithms that don't use a separate hash algorithm, such as ML-DSA and SLH-DSA.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><strong>keyPair</strong> parameter is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// <strong>hashAlgorithm</strong> is not a valid hash algorithm or signature algorithm identifier.
+    /// </exception>
+    /// <exception cref="NotSupportedException">The key algorithm doesn't support signature schemes.</exception>
+    /// <returns>Signer.</returns>
+    /// <remarks>
+    /// The signer doesn't take ownership of <strong>keyPair</strong>. The caller is responsible for disposing it.
+    /// If the key pair is public-only, signing operations throw <see cref="InvalidOperationException"/>.
+    /// </remarks>
+    public static CryptSigner CreateSigner(AsymmetricKeyPair keyPair, Oid? hashAlgorithm = null) {
+        return new CryptSigner(requireKeyPair(keyPair), null, hashAlgorithm, null, false);
+    }
+    /// <summary>
+    /// Creates a signer from an asymmetric key pair that contains a private key and a signature scheme.
+    /// </summary>
+    /// <param name="keyPair">An asymmetric key pair.</param>
+    /// <param name="scheme">Signature scheme.</param>
+    /// <exception cref="ArgumentNullException"><strong>keyPair</strong> or <strong>scheme</strong> parameter is null.</exception>
+    /// <exception cref="NotSupportedException">The scheme is not applicable to the key algorithm.</exception>
+    /// <returns>Signer.</returns>
+    /// <remarks>The signer doesn't take ownership of <strong>keyPair</strong>. The caller is responsible for disposing it.</remarks>
+    public static CryptSigner CreateSigner(AsymmetricKeyPair keyPair, SignatureScheme scheme) {
+        return new CryptSigner(requireKeyPair(keyPair), requireScheme(scheme), null, null, false);
+    }
+    /// <summary>
+    /// Creates a signer from a certificate with associated private key.
+    /// </summary>
+    /// <param name="certificate">Signer certificate with associated private key.</param>
+    /// <param name="hashAlgorithm">
+    /// Optional hash algorithm. Default is <strong>SHA256</strong>, see
+    /// <see cref="CreateSigner(AsymmetricKeyPair, Oid)"/> for details. Hash algorithm is ignored for DSA keys and is
+    /// automatically set to <strong>SHA1</strong>.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><strong>certificate</strong> parameter is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// <strong>hashAlgorithm</strong> is not a valid hash algorithm or signature algorithm identifier.
+    /// </exception>
+    /// <exception cref="NotSupportedException">The key algorithm of the certificate is not supported.</exception>
+    /// <returns>Signer.</returns>
+    /// <remarks>
+    /// The private key is acquired when the first signing operation is performed. The signer owns the key pairs that
+    /// it creates and releases them in <see cref="Dispose()"/>.
+    /// </remarks>
+    public static CryptSigner CreateSigner(X509Certificate2 certificate, Oid? hashAlgorithm = null) {
+        return new CryptSigner(getKeyPair(certificate), null, hashAlgorithm, certificate, true);
+    }
+    /// <summary>
+    /// Creates a signer from a certificate with associated private key and a signature scheme.
+    /// </summary>
+    /// <param name="certificate">Signer certificate with associated private key.</param>
+    /// <param name="scheme">Signature scheme.</param>
+    /// <exception cref="ArgumentNullException"><strong>certificate</strong> or <strong>scheme</strong> parameter is null.</exception>
+    /// <exception cref="NotSupportedException">The scheme is not applicable to the key algorithm of the certificate.</exception>
+    /// <returns>Signer.</returns>
+    /// <remarks>
+    /// The private key is acquired when the first signing operation is performed. The signer owns the key pairs that
+    /// it creates and releases them in <see cref="Dispose()"/>.
+    /// </remarks>
+    public static CryptSigner CreateSigner(X509Certificate2 certificate, SignatureScheme scheme) {
+        return new CryptSigner(getKeyPair(certificate), requireScheme(scheme), null, certificate, true);
+    }
+    /// <summary>
+    /// Creates a signature validation object from an asymmetric key pair.
+    /// </summary>
+    /// <param name="keyPair">An asymmetric key pair. Only its public portion is used.</param>
+    /// <param name="hashAlgorithm">Optional hash algorithm, see <see cref="CreateSigner(AsymmetricKeyPair, Oid)"/>.</param>
+    /// <exception cref="ArgumentNullException"><strong>keyPair</strong> parameter is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// <strong>hashAlgorithm</strong> is not a valid hash algorithm or signature algorithm identifier.
+    /// </exception>
+    /// <returns>Signature validation object.</returns>
+    /// <remarks>The object doesn't take ownership of <strong>keyPair</strong>. The caller is responsible for disposing it.</remarks>
+    public static ICryptVerifier CreateVerifier(AsymmetricKeyPair keyPair, Oid? hashAlgorithm = null) {
+        return new CryptSigner(requireKeyPair(keyPair), null, hashAlgorithm, null, false);
+    }
+    /// <summary>
+    /// Creates a signature validation object from an asymmetric key pair and a signature scheme.
+    /// </summary>
+    /// <param name="keyPair">An asymmetric key pair. Only its public portion is used.</param>
+    /// <param name="scheme">Signature scheme.</param>
+    /// <exception cref="ArgumentNullException"><strong>keyPair</strong> or <strong>scheme</strong> parameter is null.</exception>
+    /// <exception cref="NotSupportedException">The scheme is not applicable to the key algorithm.</exception>
+    /// <returns>Signature validation object.</returns>
+    /// <remarks>The object doesn't take ownership of <strong>keyPair</strong>. The caller is responsible for disposing it.</remarks>
+    public static ICryptVerifier CreateVerifier(AsymmetricKeyPair keyPair, SignatureScheme scheme) {
+        return new CryptSigner(requireKeyPair(keyPair), requireScheme(scheme), null, null, false);
+    }
+    /// <summary>
+    /// Creates a signature validation object from a public key.
+    /// </summary>
+    /// <param name="publicKey">Public key that is used to verify signatures.</param>
+    /// <param name="hashAlgorithm">Optional hash algorithm, see <see cref="CreateSigner(AsymmetricKeyPair, Oid)"/>.</param>
+    /// <exception cref="ArgumentNullException"><strong>publicKey</strong> parameter is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// <strong>hashAlgorithm</strong> is not a valid hash algorithm or signature algorithm identifier.
+    /// </exception>
+    /// <exception cref="NotSupportedException">The key algorithm is not supported.</exception>
+    /// <returns>Signature validation object.</returns>
+    /// <remarks>The object owns the key pair that it creates and releases it in <see cref="Dispose()"/>.</remarks>
+    public static ICryptVerifier CreateVerifier(PublicKey publicKey, Oid? hashAlgorithm = null) {
+        return new CryptSigner(getKeyPair(publicKey), null, hashAlgorithm, null, true);
+    }
+    /// <summary>
+    /// Creates a signature validation object from a public key and a signature scheme.
+    /// </summary>
+    /// <param name="publicKey">Public key that is used to verify signatures.</param>
+    /// <param name="scheme">Signature scheme.</param>
+    /// <exception cref="ArgumentNullException"><strong>publicKey</strong> or <strong>scheme</strong> parameter is null.</exception>
+    /// <exception cref="NotSupportedException">The scheme is not applicable to the key algorithm.</exception>
+    /// <returns>Signature validation object.</returns>
+    /// <remarks>The object owns the key pair that it creates and releases it in <see cref="Dispose()"/>.</remarks>
+    public static ICryptVerifier CreateVerifier(PublicKey publicKey, SignatureScheme scheme) {
+        return new CryptSigner(getKeyPair(publicKey), requireScheme(scheme), null, null, true);
+    }
+    /// <summary>
+    /// Creates a signature validation object from a certificate.
+    /// </summary>
+    /// <param name="certificate">Certificate whose public key is used to verify signatures.</param>
+    /// <param name="hashAlgorithm">Optional hash algorithm, see <see cref="CreateSigner(AsymmetricKeyPair, Oid)"/>.</param>
+    /// <exception cref="ArgumentNullException"><strong>certificate</strong> parameter is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// <strong>hashAlgorithm</strong> is not a valid hash algorithm or signature algorithm identifier.
+    /// </exception>
+    /// <exception cref="NotSupportedException">The key algorithm of the certificate is not supported.</exception>
+    /// <returns>Signature validation object.</returns>
+    /// <remarks>The object owns the key pair that it creates and releases it in <see cref="Dispose()"/>.</remarks>
+    public static ICryptVerifier CreateVerifier(X509Certificate2 certificate, Oid? hashAlgorithm = null) {
+        return CreateVerifier(getPublicKey(certificate), hashAlgorithm);
+    }
+    /// <summary>
+    /// Creates a signature validation object from a certificate and a signature scheme.
+    /// </summary>
+    /// <param name="certificate">Certificate whose public key is used to verify signatures.</param>
+    /// <param name="scheme">Signature scheme.</param>
+    /// <exception cref="ArgumentNullException"><strong>certificate</strong> or <strong>scheme</strong> parameter is null.</exception>
+    /// <exception cref="NotSupportedException">The scheme is not applicable to the key algorithm of the certificate.</exception>
+    /// <returns>Signature validation object.</returns>
+    /// <remarks>The object owns the key pair that it creates and releases it in <see cref="Dispose()"/>.</remarks>
+    public static ICryptVerifier CreateVerifier(X509Certificate2 certificate, SignatureScheme scheme) {
+        return CreateVerifier(getPublicKey(certificate), scheme);
+    }
+    static AsymmetricKeyPair getKeyPair(PublicKey? publicKey) {
+        if (publicKey is null) {
+            throw new ArgumentNullException(nameof(publicKey));
+        }
+
+        return publicKey.GetAsymmetricKeyPair();
+    }
+    static PublicKey getPublicKey(X509Certificate2? certificate) {
+        if (certificate is null) {
+            throw new ArgumentNullException(nameof(certificate));
+        }
+
+        return certificate.PublicKey;
     }
 
     /// <summary>
@@ -168,7 +322,7 @@ public class CryptSigner : ICryptSigner, IDisposable {
             if (value is null) {
                 throw new ArgumentNullException(nameof(value));
             }
-            if (keyType != KeyType.Rsa || scheme.IsNoSign) {
+            if (!isRsa || scheme.IsNoSign) {
                 return;
             }
 
@@ -193,12 +347,12 @@ public class CryptSigner : ICryptSigner, IDisposable {
                 return pss.SaltLength;
             }
 
-            return keyType == KeyType.Rsa && !scheme.IsNoSign
+            return isRsa && !scheme.IsNoSign
                 ? getHashLength(requireHashAlgorithm(scheme).Value!)
                 : 0;
         }
         set {
-            if (keyType != KeyType.Rsa) {
+            if (!isRsa) {
                 return;
             }
             if (value != getHashLength(requireHashAlgorithm(scheme).Value!)) {
@@ -227,19 +381,6 @@ public class CryptSigner : ICryptSigner, IDisposable {
 
     // returns public key algorithm
     Oid setKeyPair(AsymmetricKeyPair keyPair) {
-        switch (keyPair.Oid.Value) {
-            case AlgorithmOid.ECC:
-                keyType = KeyType.EcDsa;
-                break;
-            case AlgorithmOid.RSA:
-                keyType = KeyType.Rsa;
-                break;
-            case AlgorithmOid.DSA:
-                keyType = KeyType.Dsa;
-                break;
-            default:
-                throw new NotSupportedException("Public key algorithm is not supported.");
-        }
         // private key pair is capable of signature verification too.
         pubKeyPair = keyPair;
         if (!keyPair.PublicOnly) {
@@ -290,7 +431,7 @@ public class CryptSigner : ICryptSigner, IDisposable {
         }
 
         // force SHA1 for DSA keys
-        return keyType == KeyType.Dsa ? new Oid(AlgorithmOid.SHA1) : hash;
+        return PublicKeyAlgorithm.Value == AlgorithmOid.DSA ? new Oid(AlgorithmOid.SHA1) : hash;
     }
     static Oid getHashOfSignatureAlgorithm(Oid signatureAlgorithm) {
         try {
@@ -322,21 +463,52 @@ public class CryptSigner : ICryptSigner, IDisposable {
     /// The signer takes ownership of the returned key pair.
     /// </returns>
     protected virtual AsymmetricKeyPair? AcquirePrivateKeyPair(X509Certificate2 certificate) {
-        switch (keyType) {
-            case KeyType.EcDsa:
+        switch (PublicKeyAlgorithm.Value) {
+            case AlgorithmOid.ECC:
                 ECDsa? ecdsa = certificate.GetECDsaPrivateKey();
 
                 return ecdsa is null ? null : new ECDsaPrivateKey(ecdsa);
-            case KeyType.Rsa:
+            case AlgorithmOid.RSA:
                 RSA? rsa = certificate.GetRSAPrivateKey();
 
                 return rsa is null ? null : new RsaPrivateKey(rsa);
-            case KeyType.Dsa:
+            case AlgorithmOid.DSA:
                 // .NET Standard 2.0 doesn't have X509Certificate2.GetDSAPrivateKey() extension method.
                 return certificate.PrivateKey is DSA dsa ? new DsaPrivateKey(dsa) : null;
+            case AlgorithmOid.ML_DSA_44:
+            case AlgorithmOid.ML_DSA_65:
+            case AlgorithmOid.ML_DSA_87:
+                return acquireMLDsaPrivateKey(certificate);
+            case AlgorithmOid.SLH_DSA_SHA2_128S:
+            case AlgorithmOid.SLH_DSA_SHA2_128F:
+            case AlgorithmOid.SLH_DSA_SHA2_192S:
+            case AlgorithmOid.SLH_DSA_SHA2_192F:
+            case AlgorithmOid.SLH_DSA_SHA2_256S:
+            case AlgorithmOid.SLH_DSA_SHA2_256F:
+            case AlgorithmOid.SLH_DSA_SHAKE_128S:
+            case AlgorithmOid.SLH_DSA_SHAKE_128F:
+            case AlgorithmOid.SLH_DSA_SHAKE_192S:
+            case AlgorithmOid.SLH_DSA_SHAKE_192F:
+            case AlgorithmOid.SLH_DSA_SHAKE_256S:
+            case AlgorithmOid.SLH_DSA_SHAKE_256F:
+                return acquireSlhDsaPrivateKey(certificate);
             default:
                 return null;
         }
+    }
+    // PQC types come from Microsoft.Bcl.Cryptography, which may be absent at runtime on hosts that don't reference the package.
+    // These calls are isolated in separate methods, so that classic algorithms don't depend on the assembly (JIT resolves types per method).
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static AsymmetricKeyPair? acquireMLDsaPrivateKey(X509Certificate2 certificate) {
+        MLDsa? key = certificate.GetMLDsaPrivateKey();
+
+        return key is null ? null : MLDsaKeyPair.FromPrivateKey(key);
+    }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static AsymmetricKeyPair? acquireSlhDsaPrivateKey(X509Certificate2 certificate) {
+        SlhDsa? key = certificate.GetSlhDsaPrivateKey();
+
+        return key is null ? null : SlhDsaKeyPair.FromPrivateKey(key);
     }
     void acquirePrivateKey() {
         // do not load private key again if it is already loaded
@@ -505,7 +677,7 @@ public class CryptSigner : ICryptSigner, IDisposable {
     /// <returns>ASN-encoded algorithm identifier.</returns>
     [Obsolete("Use GetAlgorithmIdentifier() or SignatureScheme property instead.")]
     public AlgorithmIdentifier GetAlgorithmIdentifier(Boolean alternate = false) {
-        if (alternate && keyType == KeyType.EcDsa) {
+        if (alternate && PublicKeyAlgorithm.Value == AlgorithmOid.ECC) {
             return SignatureScheme.CreateSpecifiedEcdsa(requireHashAlgorithm(scheme)).ToAlgorithmIdentifier();
         }
 
@@ -529,7 +701,7 @@ public class CryptSigner : ICryptSigner, IDisposable {
             return;
         }
         // key pairs that were passed by caller are owned by the caller.
-        if (ownsKeyPairs) {
+        if (_ownsKeyPairs) {
             pubKeyPair?.Dispose();
         }
         // a private key pair that was derived from certificate is always owned by the signer.
@@ -544,10 +716,4 @@ public class CryptSigner : ICryptSigner, IDisposable {
         GC.SuppressFinalize(this);
     }
     #endregion
-
-    enum KeyType {
-        EcDsa,
-        Rsa,
-        Dsa
-    }
 }
