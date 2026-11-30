@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -35,8 +35,11 @@ public static class PublicKeyExtensions {
         var pubKeyOidIdReader = new Asn1Reader(asn.GetTagRawData());
         pubKeyOidIdReader.MoveNext();
         Oid pubKeyOid = ((Asn1ObjectIdentifier)pubKeyOidIdReader.GetTagObject()).Value;
-        pubKeyOidIdReader.MoveNext();
-        var encodedParams = new AsnEncodedData(pubKeyOid, pubKeyOidIdReader.GetTagRawData());
+        // parameters are absent for algorithms where the OID defines everything (ML-DSA, SLH-DSA, composite ML-DSA)
+        Byte[] rawParams = pubKeyOidIdReader.MoveNext()
+            ? pubKeyOidIdReader.GetTagRawData()
+            : [];
+        var encodedParams = new AsnEncodedData(pubKeyOid, rawParams);
         asn.MoveNextSibling();
         var encodedKey = new AsnEncodedData(pubKeyOid, new Asn1BitString(asn.GetTagRawData()).Value.ToArray());
 
@@ -76,6 +79,10 @@ public static class PublicKeyExtensions {
             case AlgorithmOid.SLH_DSA_SHAKE_256F:
                 return SlhDsaKeyPair.FromPublicKey(publicKey);
             default:
+                if (SignatureSchemeRegistry.FindComposite(publicKey.Oid.Value!) is not null) {
+                    return CompositeKeyPair.FromPublicKey(publicKey);
+                }
+
                 throw new ArgumentException($"Asymmetric algorithm '{publicKey.Oid.Value}' is not supported.");
         }
     }
