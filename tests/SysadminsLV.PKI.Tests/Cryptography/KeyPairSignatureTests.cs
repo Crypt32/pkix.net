@@ -142,7 +142,7 @@ public class KeyPairSignatureTests {
     public void CryptSignerWithKeyPairDoesNotDisposeCallerKey() {
         using ECDsa ecdsa = createEcdsa("nistP256");
         using var key = new ECDsaPrivateKey(ecdsa);
-        using (var signer = new CryptSigner(key, _sha256)) {
+        using (var signer = CryptSigner.CreateSigner(key, _sha256)) {
             Byte[] sig = signer.SignData(_data);
             Assert.IsTrue(signer.VerifyData(_data, sig));
         }
@@ -154,23 +154,21 @@ public class KeyPairSignatureTests {
     public void CryptSignerWithPublicKeyCannotSign() {
         using ECDsa ecdsa = createEcdsa("nistP256");
         using var pub = new ECDsaPublicKey(ecdsa);
-        using var signer = new CryptSigner(pub, _sha256);
+        using var signer = CryptSigner.CreateSigner(pub, _sha256);
         Assert.ThrowsExactly<InvalidOperationException>(() => signer.SignData(_data));
     }
     [TestMethod]
     public void CryptSignerPssWithNonDefaultSaltIsNotSupported() {
         using RSA rsa = RSA.Create(2048);
         using var key = new RsaPrivateKey(rsa);
-        using var signer = new CryptSigner(key, _sha256) {
-            SignatureScheme = SignatureScheme.CreatePss(new RsaPssParameters(_sha256, 20))
-        };
+        using CryptSigner signer = CryptSigner.CreateSigner(key, SignatureScheme.CreatePss(new RsaPssParameters(_sha256, 20)));
         Assert.ThrowsExactly<NotSupportedException>(() => signer.SignData(_data));
     }
     [TestMethod]
     public void CryptSignerSignatureSchemeDrivesAlgorithmIdentifier() {
         using RSA rsa = RSA.Create(2048);
         using var key = new RsaPrivateKey(rsa);
-        using var signer = new CryptSigner(key, _sha256);
+        using var signer = CryptSigner.CreateSigner(key, _sha256);
         Assert.AreEqual(AlgorithmOid.SHA256_RSA, signer.GetAlgorithmIdentifier().AlgorithmId.Value);
 
         signer.SignatureScheme = SignatureScheme.CreatePss(_sha384);
@@ -194,7 +192,7 @@ public class KeyPairSignatureTests {
     public void CryptSignerRejectsIncompatibleSignatureScheme() {
         using ECDsa ecdsa = createEcdsa("nistP256");
         using var key = new ECDsaPrivateKey(ecdsa);
-        using var signer = new CryptSigner(key, _sha256);
+        using var signer = CryptSigner.CreateSigner(key, _sha256);
         Assert.ThrowsExactly<NotSupportedException>(() => signer.SignatureScheme = SignatureScheme.CreatePss(_sha256));
         Assert.AreEqual(AlgorithmOid.SHA256_ECDSA, signer.GetAlgorithmIdentifier().AlgorithmId.Value);
         // ECDSA identifier has no parameters
@@ -209,7 +207,7 @@ public class KeyPairSignatureTests {
     public void CryptSignerWithNoSignSchemeCannotSign() {
         using RSA rsa = RSA.Create(2048);
         using var key = new RsaPrivateKey(rsa);
-        using var signer = new CryptSigner(key, SignatureScheme.CreateNoSign(_sha256));
+        using var signer = CryptSigner.CreateSigner(key, SignatureScheme.CreateNoSign(_sha256));
         Assert.IsTrue(signer.SignatureScheme.IsNoSign);
         Assert.AreEqual(AlgorithmOid.SHA256, signer.HashingAlgorithm!.Value);
         Assert.ThrowsExactly<NotSupportedException>(() => signer.SignData(_data));
@@ -230,26 +228,26 @@ public class KeyPairSignatureTests {
     public void CryptSignerSchemeConstructorValidatesKeyAlgorithm() {
         using RSA rsa = RSA.Create(2048);
         using var key = new RsaPrivateKey(rsa);
-        using var signer = new CryptSigner(key, SignatureScheme.CreatePss(_sha256));
+        using var signer = CryptSigner.CreateSigner(key, SignatureScheme.CreatePss(_sha256));
         Assert.AreEqual(AlgorithmOid.RSA_PSS, signer.SignatureAlgorithm.Value);
         Assert.IsTrue(signer.VerifyData(_data, signer.SignData(_data)));
-        Assert.ThrowsExactly<NotSupportedException>(() => new CryptSigner(key, SignatureScheme.CreateSpecifiedEcdsa(_sha256)));
-        Assert.ThrowsExactly<ArgumentNullException>(() => new CryptSigner(key, (SignatureScheme)null!));
+        Assert.ThrowsExactly<NotSupportedException>(() => CryptSigner.CreateSigner(key, SignatureScheme.CreateSpecifiedEcdsa(_sha256)));
+        Assert.ThrowsExactly<ArgumentNullException>(() => CryptSigner.CreateSigner(key, (SignatureScheme)null!));
     }
     [TestMethod]
     public void CryptSignerAcceptsSignatureAlgorithmAsHashAlgorithm() {
         using RSA rsa = RSA.Create(2048);
         using var key = new RsaPrivateKey(rsa);
-        using var signer = new CryptSigner(key, new Oid(AlgorithmOid.SHA384_RSA));
+        using var signer = CryptSigner.CreateSigner(key, new Oid(AlgorithmOid.SHA384_RSA));
         Assert.AreEqual(AlgorithmOid.SHA384, signer.HashingAlgorithm!.Value);
-        Assert.ThrowsExactly<ArgumentException>(() => new CryptSigner(key, new Oid("1.2.3.4.5")));
+        Assert.ThrowsExactly<ArgumentException>(() => CryptSigner.CreateSigner(key, new Oid("1.2.3.4.5")));
     }
     [TestMethod]
     #pragma warning disable CS0618
     public void CryptSignerLegacyPaddingAndSaltMapToScheme() {
         using RSA rsa = RSA.Create(2048);
         using var key = new RsaPrivateKey(rsa);
-        using var signer = new CryptSigner(key, _sha256);
+        using var signer = CryptSigner.CreateSigner(key, _sha256);
         Assert.AreEqual(32, signer.PssSaltByteCount);
         signer.PaddingScheme = RSASignaturePadding.Pss;
         Assert.AreEqual(AlgorithmOid.RSA_PSS, signer.SignatureAlgorithm.Value);
@@ -288,7 +286,7 @@ public class KeyPairSignatureTests {
         using RSA rsa = RSA.Create(2048);
         using var rsaKey = new RsaPrivateKey(rsa);
         foreach (AsymmetricKeyPair key in new AsymmetricKeyPair[] { ecKey, rsaKey }) {
-            using var signer = new CryptSigner(key, _sha256);
+            using var signer = CryptSigner.CreateSigner(key, _sha256);
             var blob = new SignedContentBlob([0x30, 0x03, 0x02, 0x01, 0x05], ContentBlobType.ToBeSignedBlob);
             blob.Sign(signer);
             Byte[] encoded = blob.Encode();

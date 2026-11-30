@@ -34,28 +34,28 @@ public class CryptSignerTests {
     }
     void hashTestSeries(X509Certificate2 cert, RSASignaturePadding padding) {
         // SHA1
-        using (var signer = new CryptSigner(cert, new Oid(AlgorithmOid.SHA1))) {
+        using (var signer = CryptSigner.CreateSigner(cert, new Oid(AlgorithmOid.SHA1))) {
             setPadding(signer, padding);
             signAndVerifyValid(signer);
             signAndVerifyInvalid(signer);
         }
 
         // SHA256
-        using (var signer = new CryptSigner(cert, new Oid(AlgorithmOid.SHA256))) {
+        using (var signer = CryptSigner.CreateSigner(cert, new Oid(AlgorithmOid.SHA256))) {
             setPadding(signer, padding);
             signAndVerifyValid(signer);
             signAndVerifyInvalid(signer);
         }
 
         // SHA384
-        using (var signer = new CryptSigner(cert, new Oid(AlgorithmOid.SHA384))) {
+        using (var signer = CryptSigner.CreateSigner(cert, new Oid(AlgorithmOid.SHA384))) {
             setPadding(signer, padding);
             signAndVerifyValid(signer);
             signAndVerifyInvalid(signer);
         }
 
         // SHA512
-        using (var signer = new CryptSigner(cert, new Oid(AlgorithmOid.SHA512))) {
+        using (var signer = CryptSigner.CreateSigner(cert, new Oid(AlgorithmOid.SHA512))) {
             setPadding(signer, padding);
             signAndVerifyValid(signer);
             signAndVerifyInvalid(signer);
@@ -87,7 +87,7 @@ public class CryptSignerTests {
     public void TestSignedBlob() {
         var cert = new X509Certificate2(Convert.FromBase64String(Resources.SigningCertCngRsa), "1");
         var blob = new SignedContentBlob(cert.RawData, ContentBlobType.SignedBlob);
-        blob.Sign(new CryptSigner(cert, new Oid(AlgorithmOid.SHA1)));
+        blob.Sign(CryptSigner.CreateSigner(cert, new Oid(AlgorithmOid.SHA1)));
         Boolean result = CryptSigner.VerifyData(blob, cert.PublicKey);
         Assert.AreEqual(true, result);
         blob = new SignedContentBlob(cert.RawData, ContentBlobType.SignedBlob);
