@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -70,7 +70,7 @@ public sealed class RegCertificateTemplate : IAdcsCertificateTemplate {
         }
         ExtensionBasicConstraintsPathLength = regReader.GetDWordValue("PathLen");
         Byte[] keyUsagesBytes = regReader.GetBinaryValue("KeyUsage");
-        ExtensionKeyUsages = (X509KeyUsageFlags)Convert.ToInt16(String.Join("", keyUsagesBytes.Reverse().Select(x => $"{x:x2}").ToArray()), 16);
+        ExtensionKeyUsages = (X509KeyUsageFlags)Convert.ToInt16(String.Join("", keyUsagesBytes.Cast<Byte>().Reverse().Select(x => $"{x:x2}").ToArray()), 16);
     }
 
     /// <inheritdoc />
