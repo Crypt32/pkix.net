@@ -161,8 +161,16 @@ public class CryptSigner : ICryptSigner {
     /// <exception cref="NotSupportedException">The key algorithm of the certificate is not supported.</exception>
     /// <returns>Signer.</returns>
     /// <remarks>
+    /// <para>
     /// The private key is acquired when the first signing operation is performed. The signer owns the key pairs that
     /// it creates and releases them in <see cref="Dispose()"/>.
+    /// </para>
+    /// <para>
+    /// Composite ML-DSA certificates are a special case: platform key stores don't support composite private keys,
+    /// so the private key can't be acquired from the certificate. Such signer can be used to verify signatures, but
+    /// signing operations throw <see cref="NotSupportedException"/>. To sign with a composite key, use
+    /// <see cref="CreateSigner(AsymmetricKeyPair, SignatureScheme)"/> with a <see cref="CompositeKeyPair"/>.
+    /// </para>
     /// </remarks>
     public static CryptSigner CreateSigner(X509Certificate2 certificate, Oid? hashAlgorithm = null) {
         return new CryptSigner(getKeyPair(certificate), null, hashAlgorithm, certificate, true);
@@ -176,8 +184,16 @@ public class CryptSigner : ICryptSigner {
     /// <exception cref="NotSupportedException">The scheme is not applicable to the key algorithm of the certificate.</exception>
     /// <returns>Signer.</returns>
     /// <remarks>
+    /// <para>
     /// The private key is acquired when the first signing operation is performed. The signer owns the key pairs that
     /// it creates and releases them in <see cref="Dispose()"/>.
+    /// </para>
+    /// <para>
+    /// Composite ML-DSA certificates are a special case: platform key stores don't support composite private keys,
+    /// so the private key can't be acquired from the certificate. Such signer can be used to verify signatures, but
+    /// signing operations throw <see cref="NotSupportedException"/>. To sign with a composite key, use
+    /// <see cref="CreateSigner(AsymmetricKeyPair, SignatureScheme)"/> with a <see cref="CompositeKeyPair"/>.
+    /// </para>
     /// </remarks>
     public static CryptSigner CreateSigner(X509Certificate2 certificate, SignatureScheme scheme) {
         return new CryptSigner(getKeyPair(certificate), requireScheme(scheme), null, certificate, true);
@@ -494,7 +510,10 @@ public class CryptSigner : ICryptSigner {
                 return acquireSlhDsaPrivateKey(certificate);
             default:
                 if (SignatureSchemeRegistry.FindComposite(PublicKeyAlgorithm.Value!) is not null) {
-                    throw new NotSupportedException("Composite ML-DSA private keys can't be acquired from certificates yet. Use a signer that is created from a CompositeKeyPair class.");
+                    throw new NotSupportedException(
+                        $"The private key of the composite ML-DSA certificate ({PublicKeyAlgorithm.Format(true)}) can't be acquired from the certificate: " +
+                        $"platform key stores don't support composite keys. Create a signer from the {nameof(CompositeKeyPair)} that is loaded from a key file or created in memory, " +
+                        $"for example by using {nameof(CreateSigner)}({nameof(CompositeKeyPair)}, {nameof(SignatureScheme)}).");
                 }
 
                 return null;
