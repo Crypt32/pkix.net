@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="SysadminsLV.Asn1Parser" Version="2.1.0" />
+    <PackageReference Include="SysadminsLV.Asn1Parser" Version="3.0.0-preview.1" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
   </ItemGroup>
 </Project>

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
@@ -155,7 +155,7 @@ public sealed class X509AuthorityKeyIdentifierExtension : X509Extension {
                     IncludedComponents |= AuthorityKeyIdentifierType.AlternativeNames;
                     break;
                 case 0x82:
-                    SerialNumber = AsnFormatter.BinaryToString(asn.GetPayload());
+                    SerialNumber = AsnFormatter.BinaryToString(asn.GetPayload(), format: EncodingFormat.NOCRLF);
                     IncludedComponents |= AuthorityKeyIdentifierType.SerialNumber;
                     break;
             }
