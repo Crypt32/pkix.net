@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -134,7 +134,7 @@ public class X509CRL2 {
             SignatureAlgorithm = signedInfo.SignatureAlgorithm.AlgorithmId;
             // tbs
             var asn = new Asn1Reader(signedInfo.ToBeSignedData);
-            if (!asn.MoveNext()) { throw new Asn1InvalidTagException(); }
+            if (!asn.MoveNext()) { throw new Asn1InvalidTagException(asn.Offset); }
             // version
             if (asn.Tag == (Byte)Asn1Type.INTEGER) {
                 Version = (Int32)((Asn1Integer)asn.GetTagObject()).Value + 1;
@@ -148,13 +148,13 @@ public class X509CRL2 {
                 throw new CryptographicException("Algorithm mismatch.");
             }
             if (!asn.MoveNextSibling()) {
-                throw new Asn1InvalidTagException();
+                throw new Asn1InvalidTagException(asn.Offset);
             }
             // issuer
             IssuerName = new X500DistinguishedName(asn.GetTagRawData());
             // NextUpdate, RevokedCerts and Extensions are optional. Ref: RFC5280, p.118
             if (!asn.MoveNextSibling()) {
-                throw new Asn1InvalidTagException();
+                throw new Asn1InvalidTagException(asn.Offset);
             }
 
             ThisUpdate = ((Asn1DateTime)asn.GetTagObject()).Value;
