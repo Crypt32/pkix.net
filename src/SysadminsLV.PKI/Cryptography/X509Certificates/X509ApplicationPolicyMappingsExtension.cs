@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using SysadminsLV.Asn1Parser;
@@ -56,43 +56,59 @@ public sealed class X509ApplicationPolicyMappingsExtension : X509Extension {
     public X509ApplicationPolicyMappingsExtension(AsnEncodedData mappings) : this(mappings, true) { }
     /// <summary>
     /// Initializes a new instance of the <strong>X509ApplicationPolicyMappingsExtension</strong> class from
-    /// a collection of <see cref="OidMapping"/> objects. The extension is always marked as critical.
+    /// a <see cref="OidMappingCollection"/> object. The extension is always marked as critical.
     /// </summary>
-    /// <param name="mappings">
-    /// A collection of <see cref="OidMapping"/> objects.
-    /// </param>
+    /// <param name="mappings">A collection of <see cref="OidMapping"/> objects. The collection is copied.</param>
     /// <exception cref="ArgumentNullException"><strong>mappings</strong> parameter is null.</exception>
     /// <exception cref="ArgumentException">
-    /// <strong>mappings</strong> is empty, contains a null element.
+    /// <strong>mappings</strong> is empty, contains a null element, or maps the special anyApplicationPolicy value to or from another OID.
     /// </exception>
-    public X509ApplicationPolicyMappingsExtension(OidMapping[] mappings) {
-        if (mappings == null) {
+    public X509ApplicationPolicyMappingsExtension(OidMappingCollection mappings) {
+        if (mappings is null) {
             throw new ArgumentNullException(nameof(mappings));
         }
-        if (mappings.Length == 0) {
+        if (mappings.Count == 0) {
             throw new ArgumentException("At least one OID mapping is required.", nameof(mappings));
         }
         foreach (OidMapping mapping in mappings) {
-            if (mapping == null) {
-                throw new ArgumentException("The array contains a null element.", nameof(mappings));
+            if (mapping is null) {
+                throw new ArgumentException("The collection contains a null element.", nameof(mappings));
             }
         }
-        // copy: the array must not be able to change the extension later
+        // copy: the caller's collection must not be able to change the extension later
         var list = new OidMappingCollection(mappings);
         if (list.ContainsOid(AnyPolicyOid)) {
-            throw new ArgumentException("The special anyApplicationPolicy value cannot be mapped to or from.", nameof(mappings));
+            throw new ArgumentException("The special 'All Application Policies' policy cannot be mapped to or from.", nameof(mappings));
         }
         RawData = list.Encode();
         Oid = _oid;
         Critical = true;
         _mappings.AddRange(list);
     }
+    /// <summary>
+    /// Initializes a new instance of the <strong>X509ApplicationPolicyMappingsExtension</strong> class from
+    /// an array of <see cref="OidMapping"/> objects. The extension is always marked as critical.
+    /// </summary>
+    /// <param name="mappings">An array of <see cref="OidMapping"/> objects.</param>
+    /// <exception cref="ArgumentNullException"><strong>mappings</strong> parameter is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// <strong>mappings</strong> is empty, contains a null element, or maps the special anyApplicationPolicy value to or from another OID.
+    /// </exception>
+    [Obsolete("Use the overload that takes OidMappingCollection.")]
+    public X509ApplicationPolicyMappingsExtension(OidMapping[] mappings) : this(toCollection(mappings)) { }
 
     /// <summary>
     /// Gets a collection of policy mappings.
     /// </summary>
     public OidMappingCollection OidMappings => new(_mappings);
 
+    static OidMappingCollection toCollection(OidMapping[] mappings) {
+        if (mappings is null) {
+            throw new ArgumentNullException(nameof(mappings));
+        }
+
+        return new OidMappingCollection(mappings);
+    }
     // null check must happen before the base constructor dereferences the argument
     static Byte[] getRawData(AsnEncodedData mappings) {
         if (mappings == null) {
