@@ -1,12 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Numerics;
+﻿#nullable enable
+using System;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using SysadminsLV.Asn1Parser;
-using SysadminsLV.Asn1Parser.Universal;
-using SysadminsLV.PKI.CLRExtensions;
 
 namespace SysadminsLV.PKI.Cryptography.X509Certificates;
 
@@ -18,19 +14,41 @@ namespace SysadminsLV.PKI.Cryptography.X509Certificates;
 /// </summary>
 public sealed class X509CertificatePolicyConstraintsExtension : X509Extension {
     static readonly Oid _oid = new(X509ExtensionOid.CertificatePolicyConstraints);
+
     /// <summary>
     /// Initializes a new instance of the <strong>X509CertificatePolicyConstraintsExtension</strong> class from
-    /// an <see cref="AsnEncodedData"/> object.
+    /// an <see cref="AsnEncodedData"/> object and a value that identifies whether the extension is critical.
     /// </summary>
-    /// <param name="constraints"></param>
-    /// <exception cref="ArgumentNullException"></exception>
-    public X509CertificatePolicyConstraintsExtension(AsnEncodedData constraints) : base(_oid, constraints.RawData, true) {
-        if (constraints == null) {
-            throw new ArgumentNullException(nameof(constraints));
-        }
-        m_decode(constraints.RawData);
+    /// <param name="constraints">The encoded data to use to create the extension.</param>
+    /// <param name="critical"><strong>True</strong> if the extension is critical; otherwise, <strong>False</strong>.</param>
+    /// <exception cref="ArgumentNullException"><strong>constraints</strong> parameter is null.</exception>
+    /// <exception cref="Asn1InvalidTagException">The data in the <strong>constraints</strong> parameter is not valid extension value.</exception>
+    /// <exception cref="ArgumentException">The encoded data is empty.</exception>
+    public X509CertificatePolicyConstraintsExtension(AsnEncodedData constraints, Boolean critical)
+        : this(getRawData(constraints), critical) { }
+    /// <summary>
+    /// Initializes a new instance of the <strong>X509CertificatePolicyConstraintsExtension</strong> class from
+    /// ASN.1-encoded extension value and a value that identifies whether the extension is critical.
+    /// </summary>
+    /// <param name="constraints">ASN.1-encoded extension value. A <see cref="Byte"/> array converts implicitly.</param>
+    /// <param name="critical"><strong>True</strong> if the extension is critical; otherwise, <strong>False</strong>.</param>
+    /// <exception cref="ArgumentException"><strong>constraints</strong> is empty (or a null array).</exception>
+    /// <exception cref="Asn1InvalidTagException">The data in the <strong>constraints</strong> parameter is not valid extension value.</exception>
+    public X509CertificatePolicyConstraintsExtension(ReadOnlyMemory<Byte> constraints, Boolean critical)
+        : base(_oid, copyNonEmpty(constraints), critical) {
+        PolicyConstraintsCodec.Decode(constraints, out Int32? requireExplicitPolicy, out Int32? inhibitPolicyMapping);
+        RequireExplicitPolicy = requireExplicitPolicy;
+        InhibitPolicyMapping = inhibitPolicyMapping;
     }
-
+    /// <summary>
+    /// Initializes a new instance of the <strong>X509CertificatePolicyConstraintsExtension</strong> class from
+    /// an <see cref="AsnEncodedData"/> object. The extension is always marked as critical.
+    /// </summary>
+    /// <param name="constraints">The encoded data to use to create the extension.</param>
+    /// <exception cref="ArgumentNullException"><strong>constraints</strong> parameter is null.</exception>
+    /// <exception cref="Asn1InvalidTagException">The data in the <strong>constraints</strong> parameter is not valid extension value.</exception>
+    [Obsolete("Use the overload that takes 'critical' parameter. This overload always sets the extension critical.")]
+    public X509CertificatePolicyConstraintsExtension(AsnEncodedData constraints) : this(constraints, true) { }
     /// <summary>
     /// Initializes a new instance of the <strong>X509CertificatePolicyConstraintsExtension</strong> class from
     /// a minimum and maximum number of certificates with required certificate policy.
@@ -46,11 +64,15 @@ public sealed class X509CertificatePolicyConstraintsExtension : X509Extension {
     /// <exception cref="ArgumentException">
     /// Both, <strong>explicitPolicy</strong> and <strong>inhibitPolicy</strong> parameters cannot be NULL.
     /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <strong>explicitPolicy</strong> or <strong>inhibitPolicy</strong> is negative.
+    /// </exception>
     public X509CertificatePolicyConstraintsExtension(Int32? explicitPolicy, Int32? inhibitPolicy) {
-        if (explicitPolicy == null && inhibitPolicy == null) {
-            throw new ArgumentException("All parameters 'explicitPolicy' and 'inhibitPolicy' cannot be NULL.");
-        }
-        m_initialize(explicitPolicy, inhibitPolicy);
+        RawData = PolicyConstraintsCodec.Encode(explicitPolicy, inhibitPolicy);
+        Oid = _oid;
+        Critical = true;
+        RequireExplicitPolicy = explicitPolicy;
+        InhibitPolicyMapping = inhibitPolicy;
     }
 
     /// <summary>
@@ -69,37 +91,19 @@ public sealed class X509CertificatePolicyConstraintsExtension : X509Extension {
     /// </summary>
     public Int32? InhibitPolicyMapping { get; private set; }
 
-    void m_initialize(Int32? explicitPolicy, Int32? inhibitPolicy) {
-        Oid = _oid;
-        Critical = true;
-        var rawData = new List<Byte>();
-        if (explicitPolicy != null) {
-            var integer = new BigInteger((Int32)explicitPolicy);
-            rawData.AddRange(Asn1Utils.Encode(integer.ToLittleEndianByteArray(), 0x80));
-            RequireExplicitPolicy = explicitPolicy;
+    // null check must happen before the base constructor dereferences the argument
+    static Byte[] getRawData(AsnEncodedData constraints) {
+        if (constraints == null) {
+            throw new ArgumentNullException(nameof(constraints));
         }
-        if (inhibitPolicy != null) {
-            var integer = new BigInteger((Int32)inhibitPolicy);
-            rawData.AddRange(Asn1Utils.Encode(integer.ToLittleEndianByteArray(), 0x81));
-            InhibitPolicyMapping = inhibitPolicy;
-        }
-        RawData = Asn1Utils.Encode(rawData.ToArray(), 48);
+
+        return constraints.RawData;
     }
-    void m_decode(Byte[] rawData) {
-        var asn = new Asn1Reader(rawData);
-        asn.MoveNext();
-        do {
-            Byte[] integer = Asn1Utils.Encode(asn.GetPayload(), (Byte)Asn1Type.INTEGER);
-            switch (asn.Tag) {
-                case 0x80:
-                    RequireExplicitPolicy = (Int32)new Asn1Integer(integer).Value;
-                    break;
-                case 0x81:
-                    InhibitPolicyMapping = (Int32)new Asn1Integer(integer).Value;
-                    break;
-                default:
-                    throw new InvalidDataException("The data is invalid");
-            }
-        } while (asn.MoveNextSibling());
+    static Byte[] copyNonEmpty(ReadOnlyMemory<Byte> constraints) {
+        if (constraints.IsEmpty) {
+            throw new ArgumentException("Value cannot be empty.", nameof(constraints));
+        }
+
+        return constraints.ToArray();
     }
 }

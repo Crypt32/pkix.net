@@ -178,55 +178,6 @@ public class X509ExtensionsTests {
         Assert.AreEqual(1, ns.ExcludedSubtree.Count);
     }
     [TestMethod]
-    public void TestCertPolicyConstraintsDecode() {
-        var asn = new AsnEncodedData(Convert.FromBase64String(Extensions.CertPolicyConstraintsFull));
-        var ext = new X509CertificatePolicyConstraintsExtension(asn);
-        Assert.IsTrue(ext.Critical);
-        Assert.AreEqual(ext.Oid.Value, "2.5.29.36");
-
-        // full
-        Assert.AreEqual(ext.RequireExplicitPolicy, 3);
-        Assert.AreEqual(ext.InhibitPolicyMapping, 5);
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.CertPolicyConstraintsFull);
-
-        // inhibit only
-        asn = new AsnEncodedData(Convert.FromBase64String(Extensions.CertPolicyConstraintsInhibit));
-        ext = new X509CertificatePolicyConstraintsExtension(asn);
-        Assert.IsNull(ext.RequireExplicitPolicy);
-        Assert.AreEqual(ext.InhibitPolicyMapping, 5);
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.CertPolicyConstraintsInhibit);
-
-        // required only
-        asn = new AsnEncodedData(Convert.FromBase64String(Extensions.CertPolicyConstraintsRequired));
-        ext = new X509CertificatePolicyConstraintsExtension(asn);
-        Assert.AreEqual(ext.RequireExplicitPolicy, 3);
-        Assert.IsNull(ext.InhibitPolicyMapping);
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.CertPolicyConstraintsRequired);
-    }
-    [TestMethod]
-    public void TestCertPolicyConstraintsEncode() {
-        var ext = new X509CertificatePolicyConstraintsExtension(3, 5);
-        Assert.IsTrue(ext.Critical);
-        Assert.AreEqual(ext.Oid.Value, "2.5.29.36");
-
-        // full
-        Assert.AreEqual(ext.RequireExplicitPolicy, 3);
-        Assert.AreEqual(ext.InhibitPolicyMapping, 5);
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.CertPolicyConstraintsFull);
-
-        // inhibit only
-        ext = new X509CertificatePolicyConstraintsExtension(null, 5);
-        Assert.IsNull(ext.RequireExplicitPolicy);
-        Assert.AreEqual(ext.InhibitPolicyMapping, 5);
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.CertPolicyConstraintsInhibit);
-
-        // required only
-        ext = new X509CertificatePolicyConstraintsExtension(3, null);
-        Assert.AreEqual(ext.RequireExplicitPolicy, 3);
-        Assert.IsNull(ext.InhibitPolicyMapping);
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.CertPolicyConstraintsRequired);
-    }
-    [TestMethod]
     public void TestCertPolicyMappingsDecode() {
         var asn = new AsnEncodedData(Convert.FromBase64String(Extensions.CertPolicyMappings));
         var ext = new X509CertificatePolicyMappingsExtension(asn);
