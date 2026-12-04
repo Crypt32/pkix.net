@@ -72,7 +72,7 @@ public class X509CertificatePoliciesExtensionTests {
     }
     [TestMethod]
     public void CreateRejectsDuplicatedOid() {
-        // the collection constructor does not remove duplicates, only Add does
+        // the collection itself accepts duplicates
         var policies = new X509CertificatePolicyCollection([new X509CertificatePolicy("1.2.3"), new X509CertificatePolicy("1.2.3")]);
 
         Assert.ThrowsExactly<ArgumentException>(() => new X509CertificatePoliciesExtension(policies, false));

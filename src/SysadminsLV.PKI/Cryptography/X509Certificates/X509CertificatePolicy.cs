@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Security.Cryptography;
 using SysadminsLV.Asn1Parser;
 using SysadminsLV.Asn1Parser.Universal;
@@ -32,7 +31,7 @@ public class X509CertificatePolicy {
         if (policyOid is null) {
             throw new ArgumentNullException(nameof(policyOid));
         }
-        if (!isValidOid(policyOid)) {
+        if (!OidSyntax.IsValid(policyOid)) {
             throw new ArgumentException("The value is not a valid object identifier.", nameof(policyOid));
         }
         _policyOid = policyOid;
@@ -145,27 +144,5 @@ public class X509CertificatePolicy {
         }
 
         return builder.GetEncoded();
-    }
-
-    // dotted decimal, at least two arcs, first arc 0..2, second arc 0..39 under arcs 0 and 1
-    static Boolean isValidOid(String oid) {
-        String[] arcs = oid.Split('.');
-        if (arcs.Length < 2) {
-            return false;
-        }
-        var values = new List<Int64>();
-        foreach (String arc in arcs) {
-            if (arc.Length is 0 or > 18) {
-                return false;
-            }
-            foreach (Char c in arc) {
-                if (c is < '0' or > '9') {
-                    return false;
-                }
-            }
-            values.Add(Int64.Parse(arc));
-        }
-
-        return values[0] <= 2 && (values[0] == 2 || values[1] < 40);
     }
 }
