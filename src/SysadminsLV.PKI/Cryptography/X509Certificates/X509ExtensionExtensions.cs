@@ -27,7 +27,7 @@ public static class X509ExtensionExtensions {
             case X509ExtensionOid.ApplicationPolicies:
                 return new X509ApplicationPoliciesExtension(asnData, extension.Critical);
             case X509ExtensionOid.ApplicationPolicyMappings:
-                return new X509ApplicationPolicyMappingsExtension(asnData);
+                return new X509ApplicationPolicyMappingsExtension(asnData, extension.Critical);
             case X509ExtensionOid.ApplicationPolicyConstraints:
                 return new X509ApplicationPolicyConstraintsExtension(asnData, extension.Critical);
             case X509ExtensionOid.PublishedCrlLocations:
@@ -67,7 +67,7 @@ public static class X509ExtensionExtensions {
             case X509ExtensionOid.CertificatePolicies:
                 return new X509CertificatePoliciesExtension(asnData, extension.Critical);
             case X509ExtensionOid.CertificatePolicyMappings:
-                return new X509CertificatePolicyMappingsExtension(asnData);
+                return new X509CertificatePolicyMappingsExtension(asnData, extension.Critical);
             case X509ExtensionOid.AuthorityKeyIdentifier:
                 return new X509AuthorityKeyIdentifierExtension(asnData, extension.Critical);
             case X509ExtensionOid.CertificatePolicyConstraints:

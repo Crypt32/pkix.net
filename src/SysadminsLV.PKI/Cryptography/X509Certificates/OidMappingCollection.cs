@@ -13,6 +13,18 @@ public class OidMappingCollection : BasicCollection<OidMapping> {
     /// <inheritdoc />
     public OidMappingCollection(IEnumerable<OidMapping> collection) : base(collection) { }
 
+    // used by policy mappings extensions to reject the special anyPolicy value on either side of a mapping
+    internal Boolean ContainsOid(String oid) {
+        foreach (OidMapping mapping in InternalList) {
+            if (mapping != null
+                && (String.Equals(mapping.IssuerDomainOid.Value, oid, StringComparison.Ordinal)
+                    || String.Equals(mapping.SubjectDomainOid.Value, oid, StringComparison.Ordinal))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
     /// <summary>
     /// Encodes the collection to an ASN.1-encoded <strong>SEQUENCE OF</strong> <see cref="OidMapping"/> structures.
     /// </summary>
