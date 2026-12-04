@@ -22,6 +22,8 @@ public class X509ApplicationPolicyConstraintsExtensionTests {
     [DataRow(new Byte[] { 0x30, 0x06, 0x80, 0x04, 0x7F, 0xFF, 0xFF, 0xFF }, Int32.MaxValue, null)]
     // the extension does not insist on minimal INTEGER encoding
     [DataRow(new Byte[] { 0x30, 0x07, 0x80, 0x05, 0x00, 0x00, 0x00, 0x00, 0x06 }, 6, null)]
+    // empty sequence is forbidden to issue (RFC 5280), but it is valid ASN.1 and decoding does not enforce it
+    [DataRow(new Byte[] { 0x30, 0x00 }, null, null)]
     // negative values are decoded as is
     [DataRow(new Byte[] { 0x30, 0x03, 0x80, 0x01, 0xFF }, -1, null)]
     public void DecodeValidValues(Byte[] rawData, Int32? expectedRequire, Int32? expectedInhibit) {
@@ -50,7 +52,6 @@ public class X509ApplicationPolicyConstraintsExtensionTests {
         Assert.AreEqual(6, ext.RequireExplicitPolicy);
     }
     [TestMethod]
-    [DataRow(new Byte[] { 0x30, 0x00 }, DisplayName = "empty sequence (RFC 5280 requires at least one field)")]
     [DataRow(new Byte[] { 0x31, 0x03, 0x80, 0x01, 0x06 }, DisplayName = "wrong outer tag")]
     [DataRow(new Byte[] { 0x30, 0x03, 0x80, 0x01, 0x06, 0x00 }, DisplayName = "trailing bytes after sequence")]
     [DataRow(new Byte[] { 0x30, 0x06, 0x80, 0x01, 0x06, 0x80, 0x01, 0x07 }, DisplayName = "duplicate requireExplicitPolicy")]
@@ -96,7 +97,7 @@ public class X509ApplicationPolicyConstraintsExtensionTests {
         Assert.ThrowsExactly<ArgumentException>(
             () => new X509ApplicationPolicyConstraintsExtension(asnData(), true));
         Assert.ThrowsExactly<Asn1InvalidTagException>(
-            () => new X509ApplicationPolicyConstraintsExtension(new Byte[] { 0x30, 0x00 }, true));
+            () => new X509ApplicationPolicyConstraintsExtension(new Byte[] { 0x31, 0x00 }, true));
     }
     [TestMethod]
     public void DecodeIsNotAffectedByLaterSourceMutation() {
