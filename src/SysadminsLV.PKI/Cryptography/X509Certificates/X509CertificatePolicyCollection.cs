@@ -17,10 +17,6 @@ public class X509CertificatePolicyCollection : BasicCollection<X509CertificatePo
     /// <summary>
     /// Adds an <see cref="X509CertificatePolicy"/> object to the <see cref="X509CertificatePolicyCollection"/> object.
     /// </summary>
-    /// <remarks>
-    /// If the collection already contains a policy with the same OID, the policy is not added. Duplicated OIDs are
-    /// not allowed when building a collection, but <see cref="Decode"/> keeps whatever the encoded data contains.
-    /// </remarks>
     /// <param name="entry">The <see cref="X509CertificatePolicy"/> object to add to the collection.</param>
     /// <exception cref="ArgumentNullException"><strong>entry</strong> is null.</exception>
     public override void Add(X509CertificatePolicy entry) {
@@ -28,9 +24,6 @@ public class X509CertificatePolicyCollection : BasicCollection<X509CertificatePo
             throw new ArgumentNullException(nameof(entry));
         }
 
-        if (InternalList.Any(item => item is not null && item.PolicyOid.Value == entry.PolicyOid.Value)) {
-            return;
-        }
         InternalList.Add(entry);
     }
     /// <summary>

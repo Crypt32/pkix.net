@@ -101,6 +101,9 @@ public class X509CertificatePolicyTests {
     [DataRow("3.1", DisplayName = "first arc 3")]
     [DataRow("1.40", DisplayName = "second arc 40 under 1")]
     [DataRow("0.99", DisplayName = "second arc 99 under 0")]
+    [DataRow("1.02", DisplayName = "leading zero")]
+    [DataRow("1.2.03", DisplayName = "leading zero in later arc")]
+    [DataRow("1.2.", DisplayName = "trailing dot after arcs")]
     public void CtorRejectsInvalidOid(String oid) {
         Assert.ThrowsExactly<ArgumentException>(() => new X509CertificatePolicy(oid));
     }
@@ -109,8 +112,20 @@ public class X509CertificatePolicyTests {
     [DataRow("2.999")]
     [DataRow("1.3.6.1.4.1.311.21.8.1.2")]
     [DataRow("0.39")]
+    [DataRow("2.25.329800735698586629295641978511506172918")]
+    [DataRow("1.2.99999999999999999999999999999999999999")]
     public void CtorAcceptsValidOid(String oid) {
         Assert.AreEqual(oid, new X509CertificatePolicy(oid).PolicyOid.Value);
+    }
+
+    [TestMethod]
+    public void EncodesArcsWiderThan64Bits() {
+        // 2.25.<UUID as decimal>: the OID that needs a 128-bit arc
+        const String oid = "2.25.329800735698586629295641978511506172918";
+
+        var decoded = new X509CertificatePolicy(new X509CertificatePolicy(oid).Encode());
+
+        Assert.AreEqual(oid, decoded.PolicyOid.Value);
     }
 
     [TestMethod]

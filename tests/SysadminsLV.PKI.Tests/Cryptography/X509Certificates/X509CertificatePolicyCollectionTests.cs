@@ -29,13 +29,14 @@ public class X509CertificatePolicyCollectionTests {
         Assert.ThrowsExactly<InvalidOperationException>(() => collection.Encode());
     }
     [TestMethod]
-    public void AddIgnoresDuplicateOid() {
+    public void AddKeepsDuplicateOid() {
+        // uniqueness is enforced by the certificate policies extension when it is created, not by the collection
         var collection = new X509CertificatePolicyCollection();
 
         collection.Add(new X509CertificatePolicy("1.2.3"));
         collection.Add(new X509CertificatePolicy("1.2.3"));
 
-        Assert.HasCount(1, collection);
+        Assert.HasCount(2, collection);
     }
     [TestMethod]
     public void AddNullThrows() {
