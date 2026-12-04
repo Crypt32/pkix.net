@@ -44,7 +44,7 @@ public class X509ApplicationPolicyMappingsExtensionTests {
     }
     [TestMethod]
     public void EncodeKnownExtensionValue() {
-        var ext = new X509ApplicationPolicyMappingsExtension([map("1.3.6.1.4.1.311.21.64", "1.2.3.4.98"), map("1.3.6.1.4.1.311.21.65", "1.2.3.4.100")]);
+        var ext = new X509ApplicationPolicyMappingsExtension(new OidMappingCollection([map("1.3.6.1.4.1.311.21.64", "1.2.3.4.98"), map("1.3.6.1.4.1.311.21.65", "1.2.3.4.100")]));
 
         Assert.IsTrue(ext.Critical);
         Assert.AreEqual(X509ExtensionOid.ApplicationPolicyMappings, ext.Oid!.Value);
@@ -135,7 +135,7 @@ public class X509ApplicationPolicyMappingsExtensionTests {
 
     [TestMethod]
     public void EncodeProducesExactBytesAndRoundTrips() {
-        var ext = new X509ApplicationPolicyMappingsExtension([map("1.2.3", "1.2.4"), map("1.2.5", "1.2.6")]);
+        var ext = new X509ApplicationPolicyMappingsExtension(new OidMappingCollection([map("1.2.3", "1.2.4"), map("1.2.5", "1.2.6")]));
 
         Assert.IsTrue(ext.Critical);
         Assert.AreEqual(X509ExtensionOid.ApplicationPolicyMappings, ext.Oid!.Value);
@@ -148,39 +148,53 @@ public class X509ApplicationPolicyMappingsExtensionTests {
         Assert.AreEqual("1.2.6", decoded.OidMappings[1].SubjectDomainOid.Value);
     }
     [TestMethod]
-    public void EncodeNullArrayThrows() {
-        var ex = Assert.ThrowsExactly<ArgumentNullException>(() => new X509ApplicationPolicyMappingsExtension((OidMapping[])null!));
+    public void EncodeNullCollectionThrows() {
+        var ex = Assert.ThrowsExactly<ArgumentNullException>(() => new X509ApplicationPolicyMappingsExtension((OidMappingCollection)null!));
 
         Assert.AreEqual("mappings", ex.ParamName);
     }
     [TestMethod]
-    public void EncodeEmptyArrayThrows() {
-        var ex = Assert.ThrowsExactly<ArgumentException>(() => new X509ApplicationPolicyMappingsExtension(Array.Empty<OidMapping>()));
+    public void EncodeEmptyCollectionThrows() {
+        var ex = Assert.ThrowsExactly<ArgumentException>(() => new X509ApplicationPolicyMappingsExtension(new OidMappingCollection()));
 
         Assert.AreEqual("mappings", ex.ParamName);
     }
     [TestMethod]
     public void EncodeNullElementThrows() {
         var ex = Assert.ThrowsExactly<ArgumentException>(
-            () => new X509ApplicationPolicyMappingsExtension([map("1.2.3", "1.2.4"), null!]));
+            () => new X509ApplicationPolicyMappingsExtension(new OidMappingCollection([map("1.2.3", "1.2.4"), null!])));
 
         Assert.AreEqual("mappings", ex.ParamName);
     }
     [TestMethod]
     public void EncodeRejectsAnyPolicyOnEitherSide() {
-        Assert.ThrowsExactly<ArgumentException>(() => new X509ApplicationPolicyMappingsExtension([map(AnyPolicy, "1.2.3")]));
-        Assert.ThrowsExactly<ArgumentException>(() => new X509ApplicationPolicyMappingsExtension([map("1.2.3", AnyPolicy)]));
-        Assert.ThrowsExactly<ArgumentException>(() => new X509ApplicationPolicyMappingsExtension([map("1.2.3", "1.2.4"), map("1.2.5", AnyPolicy)]));
+        Assert.ThrowsExactly<ArgumentException>(() => new X509ApplicationPolicyMappingsExtension(new OidMappingCollection([map(AnyPolicy, "1.2.3")])));
+        Assert.ThrowsExactly<ArgumentException>(() => new X509ApplicationPolicyMappingsExtension(new OidMappingCollection([map("1.2.3", AnyPolicy)])));
+        Assert.ThrowsExactly<ArgumentException>(() => new X509ApplicationPolicyMappingsExtension(new OidMappingCollection([map("1.2.3", "1.2.4"), map("1.2.5", AnyPolicy)])));
     }
     [TestMethod]
-    public void EncodeIsNotAffectedByLaterArrayMutation() {
-        OidMapping[] source = [map("1.2.3", "1.2.4"), map("1.2.5", "1.2.6")];
+    public void EncodeIsNotAffectedByLaterCollectionMutation() {
+        var source = new OidMappingCollection([map("1.2.3", "1.2.4"), map("1.2.5", "1.2.6")]);
         var ext = new X509ApplicationPolicyMappingsExtension(source);
 
         source[0] = map(AnyPolicy, "1.2.9");
 
         Assert.AreEqual("1.2.3", ext.OidMappings[0].IssuerDomainOid.Value);
         Assert.AreSequenceEqual(_twoMappings, ext.RawData);
+    }
+    [TestMethod]
+    public void ObsoleteArrayCtorBehavesLikeCollectionCtor() {
+#pragma warning disable CS0618
+        var ext = new X509ApplicationPolicyMappingsExtension(new OidMapping[] { map("1.2.3", "1.2.4"), map("1.2.5", "1.2.6") });
+        var nullEx = Assert.ThrowsExactly<ArgumentNullException>(() => new X509ApplicationPolicyMappingsExtension((OidMapping[])null!));
+        Assert.ThrowsExactly<ArgumentException>(() => new X509ApplicationPolicyMappingsExtension(Array.Empty<OidMapping>()));
+        Assert.ThrowsExactly<ArgumentException>(() => new X509ApplicationPolicyMappingsExtension(new OidMapping[] { map("1.2.3", "1.2.4"), null! }));
+        Assert.ThrowsExactly<ArgumentException>(() => new X509ApplicationPolicyMappingsExtension(new OidMapping[] { map("1.2.3", AnyPolicy) }));
+#pragma warning restore CS0618
+
+        Assert.IsTrue(ext.Critical);
+        Assert.AreSequenceEqual(_twoMappings, ext.RawData);
+        Assert.AreEqual("mappings", nullEx.ParamName);
     }
     [TestMethod]
     public void OidMappingsGetterReturnsCopy() {
