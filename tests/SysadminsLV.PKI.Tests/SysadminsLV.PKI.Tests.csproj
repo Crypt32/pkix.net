@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net472;net10.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <RootNamespace>SysadminsLV.PKI.Tests</RootNamespace>
@@ -25,6 +26,18 @@
     <Reference Include="SysadminsLV.Asn1Parser">
       <HintPath>..\..\PSPKI\PSPKI\Library\SysadminsLV.Asn1Parser.dll</HintPath>
     </Reference>
+  </ItemGroup>
+
+  <!-- These tests rely on APIs that do not exist in .NET Framework (ML-DSA/SLH-DSA, PublicKey.CreateFromSubjectPublicKeyInfo,
+       X509SignatureGenerator.CreateForMLDsa, RSA.ExportSubjectPublicKeyInfo, Index/Range, ...). They run on net10.0 only. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <Compile Remove="Cryptography\CompositeKeyPairTests.cs" />
+    <Compile Remove="Cryptography\CompositeKnownAnswerTests.cs" />
+    <Compile Remove="Cryptography\CryptSignerFactoryTests.cs" />
+    <Compile Remove="Cryptography\MLDsaKnownAnswerTests.cs" />
+    <Compile Remove="Cryptography\PqcKeyPairTests.cs" />
+    <Compile Remove="Cryptography\Pkcs\CmsDigestAlgorithmTests.cs" />
+    <Compile Remove="Cryptography\X509Certificates\X509CrlBuilderPqcTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

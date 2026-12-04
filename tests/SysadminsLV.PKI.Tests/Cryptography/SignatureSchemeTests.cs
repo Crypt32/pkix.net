@@ -316,7 +316,7 @@ public class SignatureSchemeTests {
             CollectionAssert.AreEqual(c.Blob.SignatureAlgorithm.RawData, scheme.ToAlgorithmIdentifier().RawData);
             Byte[] signature = c.Key.DecodeSignature(c.Blob.Signature.GetValue().ToArray());
             Assert.IsTrue(c.Key.VerifyData(c.Blob.ToBeSignedData, signature, scheme));
-            signature[^1] ^= 1;
+            signature[signature.Length - 1] ^= 1;
             Assert.IsFalse(c.Key.VerifyData(c.Blob.ToBeSignedData, signature, scheme));
         }
     }
