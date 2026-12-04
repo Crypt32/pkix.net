@@ -65,12 +65,6 @@ public class X509CertificatePoliciesExtensionTests {
         Assert.ThrowsExactly<ArgumentException>(() => new X509CertificatePoliciesExtension(new X509CertificatePolicyCollection(), false));
     }
     [TestMethod]
-    public void CreateRejectsNullElement() {
-        var policies = new X509CertificatePolicyCollection([new X509CertificatePolicy("1.2.3"), null!]);
-
-        Assert.ThrowsExactly<ArgumentException>(() => new X509CertificatePoliciesExtension(policies, false));
-    }
-    [TestMethod]
     public void CreateRejectsDuplicatedOid() {
         // the collection itself accepts duplicates
         var policies = new X509CertificatePolicyCollection([new X509CertificatePolicy("1.2.3"), new X509CertificatePolicy("1.2.3")]);

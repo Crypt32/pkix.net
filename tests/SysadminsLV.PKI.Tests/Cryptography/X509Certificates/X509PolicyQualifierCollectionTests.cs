@@ -42,10 +42,8 @@ public class X509PolicyQualifierCollectionTests {
         Assert.ThrowsExactly<InvalidOperationException>(() => new X509PolicyQualifierCollection().Encode());
     }
     [TestMethod]
-    public void EncodeNullElementThrows() {
-        var collection = new X509PolicyQualifierCollection([new X509PolicyQualifier("http://a"), null!]);
-
-        Assert.ThrowsExactly<InvalidOperationException>(() => collection.Encode());
+    public void CtorRejectsNullElement() {
+        Assert.ThrowsExactly<ArgumentException>(() => new X509PolicyQualifierCollection([new X509PolicyQualifier("http://a"), null!]));
     }
     [TestMethod]
     public void DecodeValid() {

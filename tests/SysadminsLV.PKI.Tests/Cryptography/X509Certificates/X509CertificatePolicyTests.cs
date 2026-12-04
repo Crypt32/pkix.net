@@ -84,12 +84,6 @@ public class X509CertificatePolicyTests {
         Assert.ThrowsExactly<ArgumentNullException>(() => new X509CertificatePolicy("1.2.3").Add(null!));
     }
     [TestMethod]
-    public void CtorRejectsNullQualifierElement() {
-        var qualifiers = new X509PolicyQualifierCollection([null!]);
-
-        Assert.ThrowsExactly<ArgumentException>(() => new X509CertificatePolicy("1.2.3", qualifiers));
-    }
-    [TestMethod]
     [DataRow("", DisplayName = "empty")]
     [DataRow(" ", DisplayName = "space")]
     [DataRow("1", DisplayName = "single arc")]

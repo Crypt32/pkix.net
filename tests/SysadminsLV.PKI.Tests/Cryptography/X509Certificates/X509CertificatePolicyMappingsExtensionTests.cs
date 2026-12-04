@@ -160,13 +160,6 @@ public class X509CertificatePolicyMappingsExtensionTests {
         Assert.AreEqual("mappings", ex.ParamName);
     }
     [TestMethod]
-    public void EncodeNullElementThrows() {
-        var ex = Assert.ThrowsExactly<ArgumentException>(
-            () => new X509CertificatePolicyMappingsExtension(new OidMappingCollection([map("1.2.3", "1.2.4"), null!])));
-
-        Assert.AreEqual("mappings", ex.ParamName);
-    }
-    [TestMethod]
     public void EncodeRejectsAnyPolicyOnEitherSide() {
         Assert.ThrowsExactly<ArgumentException>(() => new X509CertificatePolicyMappingsExtension(new OidMappingCollection([map(AnyPolicy, "1.2.3")])));
         Assert.ThrowsExactly<ArgumentException>(() => new X509CertificatePolicyMappingsExtension(new OidMappingCollection([map("1.2.3", AnyPolicy)])));

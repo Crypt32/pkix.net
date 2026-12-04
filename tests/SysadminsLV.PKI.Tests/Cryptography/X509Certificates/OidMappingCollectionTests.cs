@@ -30,10 +30,9 @@ public class OidMappingCollectionTests {
         Assert.ThrowsExactly<InvalidOperationException>(() => new OidMappingCollection().Encode());
     }
     [TestMethod]
-    public void EncodeNullElementThrows() {
-        var collection = new OidMappingCollection { mapping("1.2.3", "1.2.4"), null! };
-
-        Assert.ThrowsExactly<InvalidOperationException>(() => collection.Encode());
+    public void NullElementsAreRejected() {
+        Assert.ThrowsExactly<ArgumentNullException>(() => new OidMappingCollection().Add(null!));
+        Assert.ThrowsExactly<ArgumentException>(() => new OidMappingCollection([mapping("1.2.3", "1.2.4"), null!]));
     }
     [TestMethod]
     public void DecodeValid() {

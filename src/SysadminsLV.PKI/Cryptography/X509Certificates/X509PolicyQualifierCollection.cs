@@ -17,7 +17,7 @@ public class X509PolicyQualifierCollection : BasicCollection<X509PolicyQualifier
     /// Encodes the collection to an ASN.1-encoded <strong>SEQUENCE OF</strong> <see cref="X509PolicyQualifier"/> structures.
     /// </summary>
     /// <returns>ASN.1-encoded byte array.</returns>
-    /// <exception cref="InvalidOperationException">The collection is empty or contains a null element.</exception>
+    /// <exception cref="InvalidOperationException">The collection is empty.</exception>
     public Byte[] Encode() {
         // SEQUENCE SIZE (1..MAX) OF
         if (InternalList.Count == 0) {
@@ -25,9 +25,6 @@ public class X509PolicyQualifierCollection : BasicCollection<X509PolicyQualifier
         }
         var builder = Asn1Builder.Create();
         foreach (X509PolicyQualifier qualifier in InternalList) {
-            if (qualifier == null) {
-                throw new InvalidOperationException("The collection contains a null element.");
-            }
             builder.AddDerData(qualifier.Encode());
         }
 
