@@ -29,7 +29,7 @@ public static class X509ExtensionExtensions {
             case X509ExtensionOid.ApplicationPolicyMappings:
                 return new X509ApplicationPolicyMappingsExtension(asnData);
             case X509ExtensionOid.ApplicationPolicyConstraints:
-                return new X509ApplicationPolicyConstraintsExtension(asnData);
+                return new X509ApplicationPolicyConstraintsExtension(asnData, extension.Critical);
             case X509ExtensionOid.PublishedCrlLocations:
                 return new X509PublishedCrlLocationsExtension(asnData, extension.Critical);
             case X509ExtensionOid.NtdsSecurityExtension:
