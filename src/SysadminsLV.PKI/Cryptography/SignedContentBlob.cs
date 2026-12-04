@@ -15,7 +15,7 @@ namespace SysadminsLV.PKI.Cryptography;
 /// </summary>
 public class SignedContentBlob {
     ///  <summary>
-    ///  Initializes a new instance of the <strong>SignedContentBlob</strong> class from a ASN.1-encoded byte array.
+    ///  Initializes a new instance of the <strong>SignedContentBlob</strong> class from ASN.1-encoded data. A <see cref="Byte"/> array converts implicitly.
     ///  </summary>
     ///  <param name="rawData">
     /// 		ASN.1-encoded object that represents a <strong>SignedContentInfo</strong> structure.
@@ -23,9 +23,11 @@ public class SignedContentBlob {
     /// <param name="type">
     ///     Specifies the content type in the <strong>rawData</strong> parameter.
     /// </param>
-    public SignedContentBlob(Byte[] rawData, ContentBlobType type) {
-        if (rawData == null) {
-            throw new ArgumentNullException(nameof(rawData));
+    /// <exception cref="ArgumentException"><strong>rawData</strong> is empty (or a null array).</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><strong>type</strong> is not a valid blob type.</exception>
+    public SignedContentBlob(ReadOnlyMemory<Byte> rawData, ContentBlobType type) {
+        if (rawData.IsEmpty) {
+            throw new ArgumentException("Value cannot be empty.", nameof(rawData));
         }
 
         BlobType = type;
@@ -34,7 +36,7 @@ public class SignedContentBlob {
                 m_decode(rawData);
                 break;
             case ContentBlobType.ToBeSignedBlob:
-                ToBeSignedData = rawData;
+                ToBeSignedData = rawData.ToArray();
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), type, null);
@@ -67,13 +69,15 @@ public class SignedContentBlob {
         if (isRsSignature(SignatureAlgorithm.AlgorithmId)) {
             var asn = new Asn1Reader(Signature.Value);
 
-            asn.MoveNext();
+            asn.MoveNextAndExpectTags(Asn1Type.INTEGER);
             var r = asn.GetPayload().ToList();
             if (r[0] == 0) { r.RemoveAt(0); }
 
-            asn.MoveNext();
+            asn.MoveNextSiblingAndExpectTags(Asn1Type.INTEGER);
             var s = asn.GetPayload().ToList();
             if (s[0] == 0) { s.RemoveAt(0); }
+            // signature is exactly SEQUENCE { r INTEGER, s INTEGER }
+            asn.ThrowIfHasNextSibling();
 
             var signature = new List<Byte>(r);
             signature.AddRange(s);
@@ -98,7 +102,7 @@ public class SignedContentBlob {
         return (signatureAlgorithm.FriendlyName ?? String.Empty).ToUpperInvariant().Contains("DSA");
     }
 
-    void m_decode(Byte[] rawData) {
+    void m_decode(ReadOnlyMemory<Byte> rawData) {
         var asn = new Asn1Reader(rawData);
         if (asn.Tag != 48) {
             throw new Asn1InvalidTagException(asn.Offset);
@@ -106,9 +110,11 @@ public class SignedContentBlob {
         asn.MoveNextAndExpectTags(0x30);
         ToBeSignedData = asn.GetTagRawData();
         asn.MoveNextSiblingAndExpectTags(0x30);
-        SignatureAlgorithm = new AlgorithmIdentifier(asn.GetTagRawData());
+        SignatureAlgorithm = new AlgorithmIdentifier(asn.GetTagRawDataAsMemory());
         asn.MoveNextSiblingAndExpectTags(Asn1Type.BIT_STRING);
         Signature = new Asn1BitString(asn);
+        // signedContent ::= SEQUENCE { tbs, signatureAlgorithm, signature }, nothing else
+        asn.ThrowIfHasNextSibling();
     }
 
     /// <summary>
@@ -121,10 +127,8 @@ public class SignedContentBlob {
         Byte[] encodedSignature = signerInfo is CryptSigner cryptSigner
             ? cryptSigner.EncodeSignature(rawSignature)
             : AsymmetricKeyPair.EncodeSignature(signerInfo.PublicKeyAlgorithm, rawSignature);
-        // the first byte of BIT STRING is the number of unused bits
-        var bitString = new Byte[encodedSignature.Length + 1];
-        Buffer.BlockCopy(encodedSignature, 0, bitString, 1, encodedSignature.Length);
-        Signature = new Asn1BitString(Asn1Utils.Encode(bitString, (Byte)Asn1Type.BIT_STRING));
+        // Asn1BitString writes the 'unused bits' octet by itself
+        Signature = new Asn1BitString(encodedSignature, 0);
         SignatureAlgorithm = signerInfo.GetAlgorithmIdentifier();
         BlobType = ContentBlobType.SignedBlob;
     }
@@ -149,9 +153,7 @@ public class SignedContentBlob {
         if (hasher == null) {
             throw new ArgumentException("Specified hash algorithm is not valid hashing algorithm");
         }
-        var signature = hasher.ComputeHash(ToBeSignedData).ToList();
-        signature.Insert(0, 0);
-        Signature = new Asn1BitString(Asn1Utils.Encode(signature.ToArray(), (Byte)Asn1Type.BIT_STRING));
+        Signature = new Asn1BitString(hasher.ComputeHash(ToBeSignedData), 0);
         SignatureAlgorithm = new AlgorithmIdentifier(transformedOid, new Asn1Null().GetRawData());
         BlobType = ContentBlobType.SignedBlob;
     }

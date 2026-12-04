@@ -295,7 +295,7 @@ public class KeyPairSignatureTests {
         using var rsaKey = new RsaPrivateKey(rsa);
         foreach (AsymmetricKeyPair key in new AsymmetricKeyPair[] { ecKey, rsaKey }) {
             using var signer = CryptSigner.CreateSigner(key, _sha256);
-            var blob = new SignedContentBlob([0x30, 0x03, 0x02, 0x01, 0x05], ContentBlobType.ToBeSignedBlob);
+            var blob = new SignedContentBlob(new Byte[] { 0x30, 0x03, 0x02, 0x01, 0x05 }, ContentBlobType.ToBeSignedBlob);
             blob.Sign(signer);
             Byte[] encoded = blob.Encode();
             var parsed = new SignedContentBlob(encoded, ContentBlobType.SignedBlob);
