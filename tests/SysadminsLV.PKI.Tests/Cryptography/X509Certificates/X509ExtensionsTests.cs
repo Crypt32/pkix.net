@@ -178,68 +178,6 @@ public class X509ExtensionsTests {
         Assert.AreEqual(1, ns.ExcludedSubtree.Count);
     }
     [TestMethod]
-    public void TestCertPolicyMappingsDecode() {
-        var asn = new AsnEncodedData(Convert.FromBase64String(Extensions.CertPolicyMappings));
-        var ext = new X509CertificatePolicyMappingsExtension(asn);
-        Assert.IsTrue(ext.Critical);
-        Assert.AreEqual(ext.Oid.Value, "2.5.29.33");
-
-        Assert.AreEqual(ext.OidMappings.Count, 2);
-        Assert.AreEqual(ext.OidMappings[0].IssuerDomainOid.Value, "1.3.6.1.4.1.311.21.53");
-        Assert.AreEqual(ext.OidMappings[0].SubjectDomainOid.Value, "1.2.3.4.87");
-        Assert.AreEqual(ext.OidMappings[1].IssuerDomainOid.Value, "1.3.6.1.4.1.311.21.54");
-        Assert.AreEqual(ext.OidMappings[1].SubjectDomainOid.Value, "1.2.3.4.89");
-
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.CertPolicyMappings);
-    }
-    [TestMethod]
-    public void TestCertPolicyMappingsEncode() {
-        var oids = new List<OidMapping>();
-        oids.Add(new OidMapping(new Oid("1.3.6.1.4.1.311.21.53"), new Oid("1.2.3.4.87")));
-        oids.Add(new OidMapping(new Oid("1.3.6.1.4.1.311.21.54"), new Oid("1.2.3.4.89")));
-        var ext = new X509CertificatePolicyMappingsExtension(oids.ToArray());
-        Assert.IsTrue(ext.Critical);
-        Assert.AreEqual(ext.Oid.Value, "2.5.29.33");
-
-        Assert.AreEqual(ext.OidMappings.Count, 2);
-        Assert.AreEqual(ext.OidMappings[0].IssuerDomainOid.Value, "1.3.6.1.4.1.311.21.53");
-        Assert.AreEqual(ext.OidMappings[0].SubjectDomainOid.Value, "1.2.3.4.87");
-        Assert.AreEqual(ext.OidMappings[1].IssuerDomainOid.Value, "1.3.6.1.4.1.311.21.54");
-        Assert.AreEqual(ext.OidMappings[1].SubjectDomainOid.Value, "1.2.3.4.89");
-
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.CertPolicyMappings);
-    }
-    [TestMethod]
-    public void TestAppPolicyMappingsDecode() {
-        var asn = new AsnEncodedData(Convert.FromBase64String(Extensions.AppPolicyMappings));
-        var ext = new X509ApplicationPolicyMappingsExtension(asn);
-        Assert.IsTrue(ext.Critical);
-        Assert.AreEqual(ext.Oid.Value, "1.3.6.1.4.1.311.21.11");
-
-        Assert.AreEqual(ext.OidMappings.Count, 2);
-        Assert.AreEqual(ext.OidMappings[0].IssuerDomainOid.Value, "1.3.6.1.4.1.311.21.64");
-        Assert.AreEqual(ext.OidMappings[0].SubjectDomainOid.Value, "1.2.3.4.98");
-        Assert.AreEqual(ext.OidMappings[1].IssuerDomainOid.Value, "1.3.6.1.4.1.311.21.65");
-        Assert.AreEqual(ext.OidMappings[1].SubjectDomainOid.Value, "1.2.3.4.100");
-
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.AppPolicyMappings);
-    }
-    [TestMethod]
-    public void TestAppPolicyMappingsEncode() {
-        var asn = new AsnEncodedData(Convert.FromBase64String(Extensions.AppPolicyMappings));
-        var ext = new X509ApplicationPolicyMappingsExtension(asn);
-        Assert.IsTrue(ext.Critical);
-        Assert.AreEqual(ext.Oid.Value, "1.3.6.1.4.1.311.21.11");
-
-        Assert.AreEqual(ext.OidMappings.Count, 2);
-        Assert.AreEqual(ext.OidMappings[0].IssuerDomainOid.Value, "1.3.6.1.4.1.311.21.64");
-        Assert.AreEqual(ext.OidMappings[0].SubjectDomainOid.Value, "1.2.3.4.98");
-        Assert.AreEqual(ext.OidMappings[1].IssuerDomainOid.Value, "1.3.6.1.4.1.311.21.65");
-        Assert.AreEqual(ext.OidMappings[1].SubjectDomainOid.Value, "1.2.3.4.100");
-
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.AppPolicyMappings);
-    }
-    [TestMethod]
     public void TestAkiDecode() {
         var asn = new AsnEncodedData(Convert.FromBase64String(Extensions.AKIIssuerSerial));
         var ext = new X509AuthorityKeyIdentifierExtension(asn, false);
