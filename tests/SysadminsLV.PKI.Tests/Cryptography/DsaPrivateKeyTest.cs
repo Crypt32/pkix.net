@@ -76,6 +76,8 @@ GJUgRgQiAiAfgFoZH+9xMu0KeFq8Fvv3rXDrXoBLumpKNzAgxsYDDg==
         Assert.AreEqual(AlgorithmOid.DSA, oid.Value);
         Assert.IsFalse(privateKey.PublicOnly);
     }
+#if NET
+    // DSA.Create() returns DSACryptoServiceProvider on .NET Framework, which cannot import 2048-bit DSA keys (FIPS 186-2 limit of 1024 bits).
     [TestMethod]
     public void TestPkcs1AsymmetricKey() {
         // Arrange
@@ -95,6 +97,7 @@ GJUgRgQiAiAfgFoZH+9xMu0KeFq8Fvv3rXDrXoBLumpKNzAgxsYDDg==
         // Assert
         Assert.IsInstanceOfType(dsaPrivateKey, typeof(DSA));
     }
+#endif
 
     [TestCleanup]
     public void Cleanup() {

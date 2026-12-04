@@ -14,6 +14,10 @@ public class KeyPairSignatureTests {
     static readonly Oid _sha384 = new(AlgorithmOid.SHA384);
     static readonly Oid _sha512 = new(AlgorithmOid.SHA512);
 
+    static Byte[] hashData(Byte[] data) {
+        using var sha = SHA256.Create();
+        return sha.ComputeHash(data);
+    }
     static ECDsa createEcdsa(String curve) {
         return ECDsa.Create(ECCurve.CreateFromFriendlyName(curve));
     }
@@ -34,7 +38,9 @@ public class KeyPairSignatureTests {
 
         Byte[] encoded = priv.EncodeSignature(raw);
         // wire format is DER SEQUENCE of two INTEGERs
+#if NET
         Assert.IsTrue(ecdsa.VerifyData(_data, encoded, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence));
+#endif
         CollectionAssert.AreEqual(raw, pub.DecodeSignature(encoded));
 
         raw[0] ^= 0xff;
@@ -123,7 +129,9 @@ public class KeyPairSignatureTests {
         Assert.AreEqual(40, raw.Length);
         Assert.IsTrue(pub.VerifyData(_data, raw, _sha1));
         Byte[] encoded = priv.EncodeSignature(raw);
+#if NET
         Assert.IsTrue(dsa.VerifyData(_data, encoded, HashAlgorithmName.SHA1, DSASignatureFormat.Rfc3279DerSequence));
+#endif
         CollectionAssert.AreEqual(raw, pub.DecodeSignature(encoded));
         Assert.ThrowsExactly<NotSupportedException>(() => priv.SignData(_data, SignatureScheme.CreatePss(_sha1)));
     }
@@ -132,7 +140,7 @@ public class KeyPairSignatureTests {
     public void SignHashAndSignDataAreConsistent() {
         using RSA rsa = RSA.Create(2048);
         using var key = new RsaPrivateKey(rsa);
-        Byte[] hash = SHA256.HashData(_data);
+        Byte[] hash = hashData(_data);
         Byte[] sig = key.SignHash(hash, _sha256);
         Assert.IsTrue(key.VerifyData(_data, sig, _sha256));
         Assert.IsTrue(key.VerifyHash(hash, sig, _sha256));
@@ -212,7 +220,7 @@ public class KeyPairSignatureTests {
         Assert.AreEqual(AlgorithmOid.SHA256, signer.HashingAlgorithm!.Value);
         Assert.ThrowsExactly<NotSupportedException>(() => signer.SignData(_data));
         // verification compares the plain hash
-        Byte[] hash = SHA256.HashData(_data);
+        Byte[] hash = hashData(_data);
         Assert.IsTrue(signer.VerifyData(_data, hash));
         Assert.IsFalse(signer.VerifyData(_data, new Byte[hash.Length]));
         // the hash algorithm can be changed, the scheme remains NoSign
