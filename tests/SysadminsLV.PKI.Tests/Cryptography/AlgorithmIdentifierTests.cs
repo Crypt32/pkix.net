@@ -135,12 +135,33 @@ public class AlgorithmIdentifierTests {
     }
     [TestMethod]
     public void EncodeAcceptsAnyCompleteElementAsParameters() {
-        // OCTET STRING, SEQUENCE and a zero-length element
-        foreach (Byte[] parameters in new[] { new Byte[] { 0x04, 0x02, 0x01, 0x02 }, [0x30, 0x03, 0x02, 0x01, 0x05], [0x04, 0x00] }) {
+        Byte[][] valid = [
+            [0x04, 0x02, 0x01, 0x02],                                           // OCTET STRING
+            [0x30, 0x03, 0x02, 0x01, 0x05],                                     // SEQUENCE
+            [0x04, 0x00],                                                       // zero-length element
+            [0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07],       // OBJECT IDENTIFIER (prime256v1)
+            // parameters are ANY: tag class is not restricted, only the structure must be valid
+            [0xA0, 0x03, 0x02, 0x01, 0x05],                                     // context-specific [0], constructed
+            [0x80, 0x01, 0x00],                                                 // context-specific [0], primitive
+            [0x41, 0x01, 0x00],                                                 // application [1], primitive
+            [0x30, 0x06, 0xA1, 0x04, 0x30, 0x02, 0x05, 0x00]                    // nested explicit tagging
+        ];
+        foreach (Byte[] parameters in valid) {
             var algId = new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_RSA), parameters);
 
             Assert.AreSequenceEqual(parameters, algId.Parameters);
         }
+    }
+    [TestMethod]
+    public void OidParametersRoundTrip() {
+        // id-ecPublicKey with named curve OID as parameters
+        Byte[] curve = [0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07];
+        var original = new AlgorithmIdentifier(new Oid(AlgorithmOid.ECC), curve);
+
+        var parsed = new AlgorithmIdentifier(original.RawData);
+
+        Assert.AreSequenceEqual(curve, parsed.Parameters);
+        Assert.AreSequenceEqual(original.RawData, parsed.RawData);
     }
     [TestMethod]
     public void EncodeThrowsOnInvalidParameters() {
