@@ -46,16 +46,18 @@ public class AlgorithmIdentifier {
     ///  <param name="parameters">
     /// 		A ASN.1-encoded byte array that represents algorithm parameters.
     ///  
-    /// 		This parameter can be <strong>NULL</strong>.
+    /// 		This parameter can be <strong>NULL</strong> or empty, which means the structure has no parameters.
     ///  </param>
     ///  <exception cref="ArgumentNullException">
     ///     <strong>oid</strong> parameter is null.
     /// </exception>
+    ///  <exception cref="ArgumentException">
+    ///     <strong>parameters</strong> is not exactly one complete ASN.1-encoded element.
+    /// </exception>
     /// <remarks>
-    ///     For signature algorithm identifiers you often add explicit parameters. If there are no explicit parameters (such as when
-    ///     RSA-based signature is used) you should pass empty array in <strong>parameters</strong> parameter. When explicit parameters
-    ///     are not used (such as when hashing or other algorithm group), you must pass <strong>null</strong> value to
-    ///     <strong>parameters</strong> parameter.
+    ///     When <strong>parameters</strong> is <strong>null</strong> or empty, the parameters field is omitted from the encoded structure.
+    ///     Some algorithms (such as RSA-based signatures) require explicit ASN.1 <strong>NULL</strong> parameters. In that case pass
+    ///     the encoded <strong>NULL</strong> explicitly: <c>[5, 0]</c>.
     /// </remarks>
     public AlgorithmIdentifier(Oid oid, Byte[]? parameters) {
         if (oid == null) {
@@ -94,16 +96,35 @@ public class AlgorithmIdentifier {
         _rawData.AddRange(rawData.ToArray());
     }
     void encode(Oid oid, Byte[]? parameters) {
-        // if empty array received, then parameters is set to ASN.1 NULL type => 5, 0
-        param = parameters is { Length: 0 }
-            ? [5, 0]
-            : parameters;
+        // null or empty means no parameters. ASN.1 NULL must be passed explicitly (5, 0).
+        if (parameters is { Length: > 0 }) {
+            validateParameters(parameters);
+            param = parameters.ToArray();
+        } else {
+            param = null;
+        }
         var builder = Asn1Builder.Create().AddObjectIdentifier(oid);
         if (param is not null) {
             builder.AddDerData(param);
         }
         
         _rawData.AddRange(builder.GetEncoded());
+    }
+
+    // parameters must be exactly one complete ASN.1 element, otherwise the structure we write is corrupted.
+    static void validateParameters(Byte[] parameters) {
+        Boolean valid;
+        try {
+            var asn = new Asn1Reader(parameters);
+            valid = asn.TagLength == parameters.Length;
+            // the reader checks only the outer header on creation, walk nested elements to catch overruns
+            while (valid && asn.MoveNext()) { }
+        } catch (Exception ex) {
+            throw new ArgumentException("Parameters are not a valid ASN.1-encoded element.", nameof(parameters), ex);
+        }
+        if (!valid) {
+            throw new ArgumentException("Parameters must be a single complete ASN.1-encoded element.", nameof(parameters));
+        }
     }
 
     /// <summary>
@@ -114,6 +135,8 @@ public class AlgorithmIdentifier {
         var sb = new StringBuilder();
         var algParamString = new StringBuilder();
         if (param == null) {
+            // no parameters
+        } else if (param.Length == 2 && param[0] == 5 && param[1] == 0) {
             algParamString.Append(" NULL");
         } else {
             algParamString.Append(Environment.NewLine + "    ");

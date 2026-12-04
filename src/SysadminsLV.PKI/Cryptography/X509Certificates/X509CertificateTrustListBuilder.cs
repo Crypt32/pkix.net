@@ -89,7 +89,7 @@ public class X509CertificateTrustListBuilder {
             builder.AddDerData(Asn1DateTime.CreateRfcDateTime(NextUpdate.Value.ToUniversalTime()).GetRawData());
         }
         return builder
-            .AddDerData(new AlgorithmIdentifier(HashAlgorithm, Array.Empty<Byte>()).RawData)
+            .AddDerData(new AlgorithmIdentifier(HashAlgorithm, [5, 0]).RawData)
             .AddDerData(Entries.Encode())
             .GetRawData();
     }

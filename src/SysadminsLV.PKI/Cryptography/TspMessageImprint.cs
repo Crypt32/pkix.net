@@ -64,7 +64,7 @@ public class TspMessageImprint {
             throw new CryptographicException("Invalid hashing algorithm specified.");
         }
         var oid = new Oid(hashAlgorithm.Value);
-        AlgorithmIdentifier = new AlgorithmIdentifier(oid, Array.Empty<Byte>());
+        AlgorithmIdentifier = new AlgorithmIdentifier(oid, [5, 0]);
         return hasher;
     }
     void decode(Asn1Reader asn) {

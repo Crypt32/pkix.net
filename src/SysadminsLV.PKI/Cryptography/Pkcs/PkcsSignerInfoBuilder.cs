@@ -144,8 +144,8 @@ public sealed class PkcsSignerInfoBuilder {
     }
     void signContent(ICryptSigner messageSigner, Byte[] content) {
         Oid hashAlgorithm = resolveDigestAlgorithm(messageSigner);
-        hashAlgId = new AlgorithmIdentifier(hashAlgorithm, Array.Empty<Byte>());
-        pubKeyAlgId = new AlgorithmIdentifier(messageSigner.PublicKeyAlgorithm, Array.Empty<Byte>());
+        hashAlgId = new AlgorithmIdentifier(hashAlgorithm, [5, 0]);
+        pubKeyAlgId = new AlgorithmIdentifier(messageSigner.PublicKeyAlgorithm, [5, 0]);
         prepareSigning(content);
         SignedContentBlob signedBlob;
         if (_authAttributes.Any()) {
