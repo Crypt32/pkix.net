@@ -1,4 +1,8 @@
-﻿[*.{cs,vb}]
+[*]
+# utf-8 without BOM
+charset = utf-8
+
+[*.{cs,vb}]
 
 # IDE0049: Simplify Names
 dotnet_style_predefined_type_for_locals_parameters_members = false
