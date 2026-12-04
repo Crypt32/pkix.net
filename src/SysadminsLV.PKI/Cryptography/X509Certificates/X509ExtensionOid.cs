@@ -181,4 +181,14 @@ public static class X509ExtensionOid {
     /// See <see cref="X509FreshestCRLExtension"/> for more details.
     /// </summary>
     public const String FreshestCRL                  = "2.5.29.46";
+    /// <summary>
+    /// Represents CPS Pointer policy qualifier object identifier (OID). It is used in the
+    /// <see cref="X509PolicyQualifier"/> object and is not an extension identifier.
+    /// </summary>
+    public const String PolicyQualifierCps           = "1.3.6.1.5.5.7.2.1";
+    /// <summary>
+    /// Represents User Notice policy qualifier object identifier (OID). It is used in the
+    /// <see cref="X509PolicyQualifier"/> object and is not an extension identifier.
+    /// </summary>
+    public const String PolicyQualifierUserNotice    = "1.3.6.1.5.5.7.2.2";
 }
