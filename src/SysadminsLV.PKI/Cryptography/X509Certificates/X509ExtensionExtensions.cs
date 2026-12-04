@@ -71,7 +71,7 @@ public static class X509ExtensionExtensions {
             case X509ExtensionOid.AuthorityKeyIdentifier:
                 return new X509AuthorityKeyIdentifierExtension(asnData, extension.Critical);
             case X509ExtensionOid.CertificatePolicyConstraints:
-                return new X509CertificatePolicyConstraintsExtension(asnData);
+                return new X509CertificatePolicyConstraintsExtension(asnData, extension.Critical);
             case X509ExtensionOid.EnhancedKeyUsage:
                 return new X509EnhancedKeyUsageExtension(asnData, extension.Critical);
             case X509ExtensionOid.FreshestCRL:

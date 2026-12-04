@@ -1,9 +1,8 @@
+#nullable enable
 using System;
-using System.Numerics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using SysadminsLV.Asn1Parser;
-using SysadminsLV.Asn1Parser.Universal;
 
 namespace SysadminsLV.PKI.Cryptography.X509Certificates;
 
@@ -14,8 +13,6 @@ namespace SysadminsLV.PKI.Cryptography.X509Certificates;
 /// in a path contain an acceptable policy identifier.
 /// </summary>
 public sealed class X509ApplicationPolicyConstraintsExtension : X509Extension {
-    const Byte REQUIRE_EXPLICIT_POLICY_TAG = 0x80;
-    const Byte INHIBIT_POLICY_MAPPING_TAG = 0x81;
     static readonly Oid _oid = new(X509ExtensionOid.ApplicationPolicyConstraints);
 
     /// <summary>
@@ -39,7 +36,9 @@ public sealed class X509ApplicationPolicyConstraintsExtension : X509Extension {
     /// <exception cref="Asn1InvalidTagException">The data in the <strong>constraints</strong> parameter is not valid extension value.</exception>
     public X509ApplicationPolicyConstraintsExtension(ReadOnlyMemory<Byte> constraints, Boolean critical)
         : base(_oid, copyNonEmpty(constraints), critical) {
-        m_decode(constraints);
+        PolicyConstraintsCodec.Decode(constraints, out Int32? requireExplicitPolicy, out Int32? inhibitPolicyMapping);
+        RequireExplicitPolicy = requireExplicitPolicy;
+        InhibitPolicyMapping = inhibitPolicyMapping;
     }
     /// <summary>
     /// Initializes a new instance of the <strong>X509ApplicationPolicyConstraintsExtension</strong> class from
@@ -69,16 +68,11 @@ public sealed class X509ApplicationPolicyConstraintsExtension : X509Extension {
     /// <strong>explicitPolicy</strong> or <strong>inhibitPolicy</strong> is negative.
     /// </exception>
     public X509ApplicationPolicyConstraintsExtension(Int32? explicitPolicy, Int32? inhibitPolicy) {
-        if (explicitPolicy == null && inhibitPolicy == null) {
-            throw new ArgumentException("All parameters 'explicitPolicy' and 'inhibitPolicy' cannot be NULL.");
-        }
-        if (explicitPolicy < 0) {
-            throw new ArgumentOutOfRangeException(nameof(explicitPolicy), explicitPolicy, "Value cannot be negative.");
-        }
-        if (inhibitPolicy < 0) {
-            throw new ArgumentOutOfRangeException(nameof(inhibitPolicy), inhibitPolicy, "Value cannot be negative.");
-        }
-        m_initialize(explicitPolicy, inhibitPolicy);
+        RawData = PolicyConstraintsCodec.Encode(explicitPolicy, inhibitPolicy);
+        Oid = _oid;
+        Critical = true;
+        RequireExplicitPolicy = explicitPolicy;
+        InhibitPolicyMapping = inhibitPolicy;
     }
 
     /// <summary>
@@ -105,71 +99,11 @@ public sealed class X509ApplicationPolicyConstraintsExtension : X509Extension {
 
         return constraints.RawData;
     }
-
     static Byte[] copyNonEmpty(ReadOnlyMemory<Byte> constraints) {
         if (constraints.IsEmpty) {
             throw new ArgumentException("Value cannot be empty.", nameof(constraints));
         }
 
         return constraints.ToArray();
-    }
-
-    void m_initialize(Int32? explicitPolicy, Int32? inhibitPolicy) {
-        Oid = _oid;
-        Critical = true;
-        var builder = Asn1Builder.Create();
-        if (explicitPolicy != null) {
-            builder.AddImplicit(0, encodeSkipCerts(explicitPolicy.Value), false);
-            RequireExplicitPolicy = explicitPolicy;
-        }
-        if (inhibitPolicy != null) {
-            builder.AddImplicit(1, encodeSkipCerts(inhibitPolicy.Value), false);
-            InhibitPolicyMapping = inhibitPolicy;
-        }
-        RawData = builder.GetEncoded();
-    }
-    // SkipCerts is INTEGER; AddImplicit replaces the tag of the encoded INTEGER with the context-specific one.
-    static ReadOnlySpan<Byte> encodeSkipCerts(Int32 value) {
-        return new Asn1Integer(value).GetRawDataAsMemory().Span;
-    }
-    // PolicyConstraints ::= SEQUENCE {
-    //     requireExplicitPolicy [0] SkipCerts OPTIONAL,
-    //     inhibitPolicyMapping  [1] SkipCerts OPTIONAL }
-    // RFC 5280 requires at least one field to be present, so an empty sequence is rejected.
-    void m_decode(ReadOnlyMemory<Byte> rawData) {
-        var asn = new Asn1Reader(rawData);
-        if (asn.Tag != 0x30 || asn.TagLength != rawData.Length || !asn.MoveNext()) {
-            throw new Asn1InvalidTagException(asn.Offset);
-        }
-        Int32? requireExplicitPolicy = null;
-        Int32? inhibitPolicyMapping = null;
-        Boolean hasNext = true;
-        if (asn.Tag == REQUIRE_EXPLICIT_POLICY_TAG) {
-            requireExplicitPolicy = readSkipCerts(asn);
-            hasNext = asn.MoveNextSibling();
-        }
-        if (hasNext) {
-            if (asn.Tag != INHIBIT_POLICY_MAPPING_TAG) {
-                throw new Asn1InvalidTagException(asn.Offset);
-            }
-            inhibitPolicyMapping = readSkipCerts(asn);
-            asn.ThrowIfHasNextSibling();
-        }
-        RequireExplicitPolicy = requireExplicitPolicy;
-        InhibitPolicyMapping = inhibitPolicyMapping;
-    }
-    static Int32 readSkipCerts(Asn1Reader asn) {
-        ReadOnlyMemory<Byte> content = asn.GetPayloadAsMemory();
-        if (content.IsEmpty) {
-            throw new Asn1InvalidTagException(asn.Offset);
-        }
-        Byte[] bigEndian = content.ToArray();
-        Array.Reverse(bigEndian);
-        BigInteger value = new(bigEndian);
-        if (value < Int32.MinValue || value > Int32.MaxValue) {
-            throw new Asn1InvalidTagException(asn.Offset);
-        }
-
-        return (Int32)value;
     }
 }
