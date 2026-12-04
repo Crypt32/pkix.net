@@ -119,11 +119,62 @@ public class AlgorithmIdentifierTests {
         Assert.AreSequenceEqual(_ecdsaNoParams, algId.RawData);
     }
     [TestMethod]
-    public void EncodeWithEmptyParametersWritesAsn1Null() {
-        var algId = new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_RSA), []);
+    public void EncodeWithEmptyParametersWritesNoParameters() {
+        var algId = new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_ECDSA), []);
+
+        Assert.IsNull(algId.Parameters);
+        Assert.AreSequenceEqual(_ecdsaNoParams, algId.RawData);
+    }
+    [TestMethod]
+    public void EncodeWithRsaOidAndNoParametersDoesNotWriteNull() {
+        // ASN.1 NULL is never implied, caller must request it with [5, 0]
+        Byte[] expected = [0x30, 0x0B, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B];
+
+        Assert.AreSequenceEqual(expected, new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_RSA), null).RawData);
+        Assert.AreSequenceEqual(expected, new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_RSA), []).RawData);
+    }
+    [TestMethod]
+    public void EncodeAcceptsAnyCompleteElementAsParameters() {
+        // OCTET STRING, SEQUENCE and a zero-length element
+        foreach (Byte[] parameters in new[] { new Byte[] { 0x04, 0x02, 0x01, 0x02 }, [0x30, 0x03, 0x02, 0x01, 0x05], [0x04, 0x00] }) {
+            var algId = new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_RSA), parameters);
+
+            Assert.AreSequenceEqual(parameters, algId.Parameters);
+        }
+    }
+    [TestMethod]
+    public void EncodeThrowsOnInvalidParameters() {
+        Byte[][] invalid = [
+            [0x05],                         // tag without length
+            [0x04, 0x05, 0x01],             // declared length exceeds the data
+            [0x05, 0x00, 0x05, 0x00],       // two elements
+            [0x05, 0x00, 0xFF],             // trailing garbage
+            [0x01, 0x02, 0x03],             // arbitrary bytes
+            [0x30, 0x03, 0x02, 0x05, 0x00]  // inner element overruns its container
+        ];
+        foreach (Byte[] parameters in invalid) {
+            Assert.ThrowsExactly<ArgumentException>(
+                () => new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_RSA), parameters),
+                BitConverter.ToString(parameters));
+        }
+    }
+    [TestMethod]
+    public void ParametersAreCopiedFromSourceArray() {
+        Byte[] parameters = [5, 0];
+        var algId = new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_RSA), parameters);
+
+        parameters[0] = 0xFF;
 
         Assert.AreSequenceEqual(new Byte[] { 5, 0 }, algId.Parameters);
         Assert.AreSequenceEqual(_rsaWithNull, algId.RawData);
+    }
+    [TestMethod]
+    public void ToStringShowsNullOnlyForExplicitNullParameters() {
+        String withNull = new AlgorithmIdentifier(_rsaWithNull).ToString();
+        String without = new AlgorithmIdentifier(_ecdsaNoParams).ToString();
+
+        StringAssert.Contains(withNull, "Algorithm Parameters: NULL");
+        Assert.IsFalse(without.Contains("NULL"));
     }
     [TestMethod]
     public void EncodeWithExplicitParameters() {

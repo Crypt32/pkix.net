@@ -64,7 +64,7 @@ public class SignatureSchemeTests {
     }
     [TestMethod]
     public void DecodeToleratesNullParametersOnEcdsa() {
-        var algId = new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_ECDSA), []);
+        var algId = new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_ECDSA), [5, 0]);
         SignatureScheme scheme = SignatureScheme.Decode(algId);
         Assert.AreEqual("sha256ECDSA", scheme.AlgorithmId.FriendlyName);
         // we always produce the canonical encoding
@@ -135,7 +135,7 @@ public class SignatureSchemeTests {
             Assert.IsNull(scheme.ToAlgorithmIdentifier().Parameters);
             roundTrip(scheme);
             // the parameters field must be absent
-            Assert.ThrowsExactly<ArgumentException>(() => SignatureScheme.Decode(new AlgorithmIdentifier(oid, [])));
+            Assert.ThrowsExactly<ArgumentException>(() => SignatureScheme.Decode(new AlgorithmIdentifier(oid, [5, 0])));
         }
         Assert.AreEqual("ML-DSA-65", SignatureScheme.CreateFromOid(new Oid(AlgorithmOid.ML_DSA_65)).AlgorithmId.FriendlyName);
     }
@@ -179,7 +179,7 @@ public class SignatureSchemeTests {
         }
         Assert.HasCount(15, names);
         Assert.ThrowsExactly<NotSupportedException>(() => SignatureScheme.CreateFromOid(new Oid("1.3.6.1.5.5.7.6.55")));
-        Assert.ThrowsExactly<ArgumentException>(() => SignatureScheme.Decode(new AlgorithmIdentifier(new Oid("1.3.6.1.5.5.7.6.45"), [])));
+        Assert.ThrowsExactly<ArgumentException>(() => SignatureScheme.Decode(new AlgorithmIdentifier(new Oid("1.3.6.1.5.5.7.6.45"), [5, 0])));
     }
     [TestMethod]
     public void CompositeSchemeDescribesBothComponents() {
