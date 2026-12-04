@@ -1,0 +1,143 @@
+using System;
+using System.Security.Cryptography;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SysadminsLV.Asn1Parser;
+using SysadminsLV.PKI.Cryptography;
+
+namespace SysadminsLV.PKI.Tests.Cryptography;
+
+[TestClass]
+public class AlgorithmIdentifierTests {
+    // sha256RSA (1.2.840.113549.1.1.11) with NULL parameters
+    static readonly Byte[] _rsaWithNull = [0x30, 0x0D, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B, 0x05, 0x00];
+    // sha256ECDSA (1.2.840.10045.4.3.2), no parameters
+    static readonly Byte[] _ecdsaNoParams = [0x30, 0x0A, 0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x02];
+
+    static Byte[] withBytes(Byte[] prefix, params Byte[] suffix) {
+        Byte[] result = new Byte[prefix.Length + suffix.Length];
+        Buffer.BlockCopy(prefix, 0, result, 0, prefix.Length);
+        Buffer.BlockCopy(suffix, 0, result, prefix.Length, suffix.Length);
+        return result;
+    }
+
+    [TestMethod]
+    public void CtorThrowsOnNullArray() {
+        // null array converts to an empty memory block
+        Assert.ThrowsExactly<ArgumentException>(() => new AlgorithmIdentifier((Byte[])null!));
+    }
+    [TestMethod]
+    public void CtorThrowsOnEmptyData() {
+        Assert.ThrowsExactly<ArgumentException>(() => new AlgorithmIdentifier(Array.Empty<Byte>()));
+        Assert.ThrowsExactly<ArgumentException>(() => new AlgorithmIdentifier(ReadOnlyMemory<Byte>.Empty));
+    }
+    [TestMethod]
+    public void CtorThrowsOnNullOid() {
+        Assert.ThrowsExactly<ArgumentNullException>(() => new AlgorithmIdentifier(null!, null));
+    }
+    [TestMethod]
+    public void DecodeWithNullParameters() {
+        var algId = new AlgorithmIdentifier(_rsaWithNull);
+
+        Assert.AreEqual(AlgorithmOid.SHA256_RSA, algId.AlgorithmId.Value);
+        Assert.AreSequenceEqual(new Byte[] { 5, 0 }, algId.Parameters);
+        Assert.AreSequenceEqual(_rsaWithNull, algId.RawData);
+    }
+    [TestMethod]
+    public void DecodeWithoutParameters() {
+        var algId = new AlgorithmIdentifier(_ecdsaNoParams);
+
+        Assert.AreEqual(AlgorithmOid.SHA256_ECDSA, algId.AlgorithmId.Value);
+        Assert.IsNull(algId.Parameters);
+        Assert.AreSequenceEqual(_ecdsaNoParams, algId.RawData);
+    }
+    [TestMethod]
+    public void DecodeWithExplicitParameters() {
+        // parameters are kept as a complete ASN.1 element, including its tag and length
+        Byte[] encoded = [0x30, 0x0D, 0x06, 0x03, 0x2A, 0x03, 0x04, 0x04, 0x06, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06];
+        encoded[1] = (Byte)(encoded.Length - 2);
+
+        var algId = new AlgorithmIdentifier(encoded);
+
+        Assert.AreEqual("1.2.3.4", algId.AlgorithmId.Value);
+        Assert.AreSequenceEqual(new Byte[] { 0x04, 0x06, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06 }, algId.Parameters);
+    }
+    [TestMethod]
+    public void DecodeFromMemoryMatchesDecodeFromArray() {
+        var fromArray = new AlgorithmIdentifier(_rsaWithNull);
+        var fromMemory = new AlgorithmIdentifier(_rsaWithNull.AsMemory());
+
+        Assert.AreEqual(fromArray.AlgorithmId.Value, fromMemory.AlgorithmId.Value);
+        Assert.AreSequenceEqual(fromArray.Parameters, fromMemory.Parameters);
+        Assert.AreSequenceEqual(fromArray.RawData, fromMemory.RawData);
+    }
+    [TestMethod]
+    public void DecodeFromSlicedMemory() {
+        Byte[] buffer = withBytes([0xAA, 0xBB], _rsaWithNull);
+
+        var algId = new AlgorithmIdentifier(buffer.AsMemory(2, _rsaWithNull.Length));
+
+        Assert.AreEqual(AlgorithmOid.SHA256_RSA, algId.AlgorithmId.Value);
+        Assert.AreSequenceEqual(_rsaWithNull, algId.RawData);
+    }
+    [TestMethod]
+    public void DecodedObjectIsIsolatedFromSourceBuffer() {
+        Byte[] source = (Byte[])_rsaWithNull.Clone();
+        var algId = new AlgorithmIdentifier(source);
+
+        Array.Clear(source, 0, source.Length);
+
+        Assert.AreEqual(AlgorithmOid.SHA256_RSA, algId.AlgorithmId.Value);
+        Assert.AreSequenceEqual(new Byte[] { 5, 0 }, algId.Parameters);
+        Assert.AreSequenceEqual(_rsaWithNull, algId.RawData);
+    }
+    [TestMethod]
+    public void DecodeThrowsOnWrongOuterTag() {
+        // OCTET STRING instead of SEQUENCE
+        Assert.ThrowsExactly<Asn1InvalidTagException>(() => new AlgorithmIdentifier(new Byte[] { 0x04, 0x01, 0x00 }));
+    }
+    [TestMethod]
+    public void DecodeThrowsOnMissingOid() {
+        Assert.ThrowsExactly<Asn1InvalidTagException>(() => new AlgorithmIdentifier(new Byte[] { 0x30, 0x00 }));
+    }
+    [TestMethod]
+    public void DecodeThrowsWhenFirstElementIsNotOid() {
+        Assert.ThrowsExactly<Asn1InvalidTagException>(() => new AlgorithmIdentifier(new Byte[] { 0x30, 0x02, 0x05, 0x00 }));
+    }
+    [TestMethod]
+    public void DecodeThrowsOnTrailingElement() {
+        // SEQUENCE { OID, NULL, NULL }
+        Byte[] encoded = withBytes(_rsaWithNull, 0x05, 0x00);
+        encoded[1] += 2;
+
+        Assert.ThrowsExactly<Asn1InvalidTagException>(() => new AlgorithmIdentifier(encoded));
+    }
+    [TestMethod]
+    public void EncodeWithNullParametersWritesNoParameters() {
+        var algId = new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_ECDSA), null);
+
+        Assert.IsNull(algId.Parameters);
+        Assert.AreSequenceEqual(_ecdsaNoParams, algId.RawData);
+    }
+    [TestMethod]
+    public void EncodeWithEmptyParametersWritesAsn1Null() {
+        var algId = new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_RSA), []);
+
+        Assert.AreSequenceEqual(new Byte[] { 5, 0 }, algId.Parameters);
+        Assert.AreSequenceEqual(_rsaWithNull, algId.RawData);
+    }
+    [TestMethod]
+    public void EncodeWithExplicitParameters() {
+        var algId = new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_RSA), [5, 0]);
+
+        Assert.AreSequenceEqual(_rsaWithNull, algId.RawData);
+    }
+    [TestMethod]
+    public void EncodedObjectRoundTrips() {
+        var original = new AlgorithmIdentifier(new Oid(AlgorithmOid.SHA256_RSA), []);
+        var parsed = new AlgorithmIdentifier(original.RawData);
+
+        Assert.AreEqual(original.AlgorithmId.Value, parsed.AlgorithmId.Value);
+        Assert.AreSequenceEqual(original.Parameters, parsed.Parameters);
+        Assert.AreSequenceEqual(original.RawData, parsed.RawData);
+    }
+}

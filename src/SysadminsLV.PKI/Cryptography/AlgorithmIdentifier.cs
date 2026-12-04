@@ -21,12 +21,14 @@ public class AlgorithmIdentifier {
 
     /// <summary>
     /// Initializes a new instance of the <strong>AlgorithmIdentifier</strong> class from a ASN.1-encoded
-    /// byte array that represents an <strong>AlgorithmIdentifier</strong> structure.
+    /// data that represents an <strong>AlgorithmIdentifier</strong> structure.
     /// </summary>
-    /// <param name="rawData">ASN.1-encoded byte array.</param>
-    public AlgorithmIdentifier(Byte[] rawData) {
-        if (rawData == null) {
-            throw new ArgumentNullException(nameof(rawData));
+    /// <param name="rawData">ASN.1-encoded memory block. A <see cref="Byte"/> array converts implicitly.</param>
+    /// <exception cref="ArgumentException"><strong>rawData</strong> is empty (or a null array).</exception>
+    /// <exception cref="Asn1InvalidTagException">Data is not a valid <strong>AlgorithmIdentifier</strong> structure.</exception>
+    public AlgorithmIdentifier(ReadOnlyMemory<Byte> rawData) {
+        if (rawData.IsEmpty) {
+            throw new ArgumentException("Value cannot be empty.", nameof(rawData));
         }
         decode(rawData);
     }
@@ -77,19 +79,21 @@ public class AlgorithmIdentifier {
     /// </summary>
     public Byte[] RawData => _rawData.ToArray();
 
-    void decode(Byte[] rawData) {
+    void decode(ReadOnlyMemory<Byte> rawData) {
         var asn = new Asn1Reader(rawData);
         if (asn.Tag != 48) {
             throw new Asn1InvalidTagException(asn.Offset);
         }
         asn.MoveNextAndExpectTags(Asn1Type.OBJECT_IDENTIFIER);
         algId = new Asn1ObjectIdentifier(asn).Value;
-        if (asn.MoveNext()) {
-            param = asn.GetTagRawData();
+        if (asn.MoveNextSibling()) {
+            param = asn.GetTagRawDataAsMemory().ToArray();
+            // AlgorithmIdentifier ::= SEQUENCE { algorithm OID, parameters ANY OPTIONAL }
+            asn.ThrowIfHasNextSibling();
         }
-        _rawData.AddRange(rawData);
+        _rawData.AddRange(rawData.ToArray());
     }
-    void encode(Oid oid, Byte[] parameters) {
+    void encode(Oid oid, Byte[]? parameters) {
         // if empty array received, then parameters is set to ASN.1 NULL type => 5, 0
         param = parameters is { Length: 0 }
             ? [5, 0]
