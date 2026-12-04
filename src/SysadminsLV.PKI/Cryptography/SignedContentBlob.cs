@@ -1,7 +1,4 @@
-﻿#nullable enable
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Security.Cryptography;
 using SysadminsLV.Asn1Parser;
 using SysadminsLV.Asn1Parser.Universal;
@@ -14,6 +11,9 @@ namespace SysadminsLV.PKI.Cryptography;
 /// (<strong>CRL</strong>), certificate trust list (<strong>CTL</strong>) or certificate request.
 /// </summary>
 public class SignedContentBlob {
+    // private copy: never aliases the caller's buffer
+    ReadOnlyMemory<Byte> toBeSignedData = ReadOnlyMemory<Byte>.Empty;
+
     ///  <summary>
     ///  Initializes a new instance of the <strong>SignedContentBlob</strong> class from ASN.1-encoded data. A <see cref="Byte"/> array converts implicitly.
     ///  </summary>
@@ -36,7 +36,7 @@ public class SignedContentBlob {
                 m_decode(rawData);
                 break;
             case ContentBlobType.ToBeSignedBlob:
-                ToBeSignedData = rawData.ToArray();
+                toBeSignedData = rawData.ToArray();
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(type), type, null);
@@ -50,7 +50,7 @@ public class SignedContentBlob {
     /// <summary>
     /// A BLOB that has been encoded by using Distinguished Encoding Rules (DER) and that is to be signed.
     /// </summary>
-    public Byte[] ToBeSignedData { get; private set; }
+    public Byte[] ToBeSignedData => toBeSignedData.ToArray();
     /// <summary>
     /// An <see cref="AlgorithmIdentifier"/> object that contains the signature algorithm type and
     /// any associated additional parameters.
@@ -62,29 +62,78 @@ public class SignedContentBlob {
     public Asn1BitString Signature { get; set; }
 
     /// <summary>
+    /// Retrieves the content data that is to be signed.
+    /// </summary>
+    /// <returns>
+    /// A <see cref="ReadOnlyMemory{Byte}"/> object containing the data to be signed.
+    /// </returns>
+    /// <remarks>
+    /// This method returns the raw content data that is intended to be signed.
+    /// The returned data is typically an encoded X.509 certificate, certificate revocation list (CRL),
+    /// certificate trust list (CTL), or certificate request, depending on the context in which the
+    /// <see cref="SignedContentBlob"/> instance was initialized.
+    /// </remarks>
+    public ReadOnlyMemory<Byte> GetToBeSignedData() {
+        return toBeSignedData;
+    }
+    /// <summary>
     /// Gets raw signature value without outer ASN.1 container.
     /// </summary>
     /// <returns>Raw signature.</returns>
+    /// <remarks>
+    /// For ECDSA and DSA, the signature is <c>r || s</c> where each component is left-padded with zeros to the same
+    /// fixed width (the IEEE P1363 format). The signature algorithm does not carry the curve, so the width is the
+    /// longer component rounded up to the nearest well-known size (20, 24, 28, 32, 40, 48, 64 or 66 bytes). This is exact
+    /// unless both components lose several leading bytes at once, which is cryptographically negligible.
+    /// </remarks>
+    /// <exception cref="Asn1InvalidTagException">The ECDSA/DSA signature is not <c>SEQUENCE { INTEGER, INTEGER }</c>.</exception>
     public Byte[] GetRawSignature() {
-        if (isRsSignature(SignatureAlgorithm.AlgorithmId)) {
-            var asn = new Asn1Reader(Signature.Value);
+        return isRsSignature(SignatureAlgorithm.AlgorithmId)
+            ? getRsSignature()
+            : Signature.GetValue().ToArray();
+    }
+    // well-known ECDSA/DSA component sizes: P-192/224/256/384/521, brainpool, DSA q of 160/224/256 bits.
+    static readonly Int32[] _componentSizes = [20, 24, 28, 32, 40, 48, 64, 66];
 
-            asn.MoveNextAndExpectTags(Asn1Type.INTEGER);
-            var r = asn.GetPayload().ToList();
-            if (r[0] == 0) { r.RemoveAt(0); }
+    // converts SEQUENCE { INTEGER r, INTEGER s } to fixed-width r || s. INTEGER is signed and has no leading zeros
+    // (except the sign octet), so the plain concatenation is ambiguous when r or s is shorter than the field size.
+    Byte[] getRsSignature() {
+        var asn = new Asn1Reader(Signature.GetValue());
 
-            asn.MoveNextSiblingAndExpectTags(Asn1Type.INTEGER);
-            var s = asn.GetPayload().ToList();
-            if (s[0] == 0) { s.RemoveAt(0); }
-            // signature is exactly SEQUENCE { r INTEGER, s INTEGER }
-            asn.ThrowIfHasNextSibling();
+        asn.MoveNextAndExpectTags(Asn1Type.INTEGER);
+        ReadOnlyMemory<Byte> r = trimLeadingZeros(asn.GetPayloadAsMemory(), asn.Offset);
+        asn.MoveNextSiblingAndExpectTags(Asn1Type.INTEGER);
+        ReadOnlyMemory<Byte> s = trimLeadingZeros(asn.GetPayloadAsMemory(), asn.Offset);
+        // signature is exactly SEQUENCE { r INTEGER, s INTEGER }
+        asn.ThrowIfHasNextSibling();
 
-            var signature = new List<Byte>(r);
-            signature.AddRange(s);
-            return signature.ToArray();
+        Int32 max = Math.Max(r.Length, s.Length);
+        Int32 width = max;
+        foreach (Int32 size in _componentSizes) {
+            if (size >= max) {
+                width = size;
+                break;
+            }
         }
 
-        return Signature.Value;
+        // new array is zero-filled, so the components only have to be right-aligned
+        Byte[] retValue = new Byte[width * 2];
+        r.CopyTo(retValue.AsMemory(width - r.Length));
+        s.CopyTo(retValue.AsMemory(width + width - s.Length));
+
+        return retValue;
+    }
+    static ReadOnlyMemory<Byte> trimLeadingZeros(ReadOnlyMemory<Byte> integer, Int32 offset) {
+        if (integer.IsEmpty) {
+            // INTEGER must have at least one content octet
+            throw new Asn1InvalidTagException(offset);
+        }
+        Int32 skip = 0;
+        while (skip < integer.Length - 1 && integer.Span[skip] == 0) {
+            skip++;
+        }
+
+        return integer.Slice(skip);
     }
 
     // true if the signature value is SEQUENCE { INTEGER r, INTEGER s }: classic ECDSA and DSA only.
@@ -108,7 +157,7 @@ public class SignedContentBlob {
             throw new Asn1InvalidTagException(asn.Offset);
         }
         asn.MoveNextAndExpectTags(0x30);
-        ToBeSignedData = asn.GetTagRawData();
+        toBeSignedData = asn.GetTagRawDataAsMemory().ToArray();
         asn.MoveNextSiblingAndExpectTags(0x30);
         SignatureAlgorithm = new AlgorithmIdentifier(asn.GetTagRawDataAsMemory());
         asn.MoveNextSiblingAndExpectTags(Asn1Type.BIT_STRING);
@@ -154,7 +203,7 @@ public class SignedContentBlob {
             throw new ArgumentException("Specified hash algorithm is not valid hashing algorithm");
         }
         Signature = new Asn1BitString(hasher.ComputeHash(ToBeSignedData), 0);
-        SignatureAlgorithm = new AlgorithmIdentifier(transformedOid, new Asn1Null().GetRawData());
+        SignatureAlgorithm = new AlgorithmIdentifier(transformedOid, new Asn1Null().GetRawDataAsMemory().ToArray());
         BlobType = ContentBlobType.SignedBlob;
     }
     /// <summary>
@@ -171,7 +220,7 @@ public class SignedContentBlob {
 
         return Asn1Builder.Create(ToBeSignedData)
             .AddDerData(SignatureAlgorithm.RawData)
-            .AddDerData(Signature.GetRawData())
+            .AddDerData(Signature.GetRawDataAsMemory().Span)
             .GetEncoded();
     }
 }
