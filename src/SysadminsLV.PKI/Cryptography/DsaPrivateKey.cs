@@ -131,7 +131,12 @@ public sealed class DsaPrivateKey : AsymmetricKeyPair {
         if (dsaKey is not null) {
             return dsaKey;
         }
+#if NETFRAMEWORK
+        // DSA.Create() returns DSACryptoServiceProvider on .NET Framework, which is limited to 1024-bit keys (FIPS 186-2)
+        dsaKey = new DSACng();
+#else
         dsaKey = DSA.Create();
+#endif
         dsaKey.ImportParameters(dsaParams);
         return dsaKey;
     }
