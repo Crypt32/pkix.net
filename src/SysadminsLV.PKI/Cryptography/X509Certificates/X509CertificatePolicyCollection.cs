@@ -17,60 +17,79 @@ public class X509CertificatePolicyCollection : BasicCollection<X509CertificatePo
     /// <summary>
     /// Adds an <see cref="X509CertificatePolicy"/> object to the <see cref="X509CertificatePolicyCollection"/> object.
     /// </summary>
-    /// <remarks>Use this method to add an <see cref="X509CertificatePolicy"/> object to an existing collection at the current location.</remarks>
+    /// <remarks>
+    /// If the collection already contains a policy with the same OID, the policy is not added. Duplicated OIDs are
+    /// not allowed when building a collection, but <see cref="Decode"/> keeps whatever the encoded data contains.
+    /// </remarks>
     /// <param name="entry">The <see cref="X509CertificatePolicy"/> object to add to the collection.</param>
-    /// <returns>
-    /// The index of the added <see cref="X509CertificatePolicy"/> object.
-    /// <para>
-    /// If the method return a negative number (-1), then collection already contains a duplicated policy OID.
-    /// Duplicated OIDs are not allowed.
-    /// </para>
-    /// </returns>
-    /// <exception cref="AccessViolationException">The collection is closed and is read-only.</exception>
+    /// <exception cref="ArgumentNullException"><strong>entry</strong> is null.</exception>
     public override void Add(X509CertificatePolicy entry) {
-        if (entry == null) {
+        if (entry is null) {
             throw new ArgumentNullException(nameof(entry));
         }
 
-        if (InternalList.Any(item => item.PolicyOid.Value == entry.PolicyOid.Value)) {
+        if (InternalList.Any(item => item is not null && item.PolicyOid.Value == entry.PolicyOid.Value)) {
             return;
         }
         InternalList.Add(entry);
     }
     /// <summary>
-    /// Encodes policy collection to a ASN.1-encoded byte array. Encoded byte array represents certificate policies extension value. 
+    /// Encodes policy collection to a ASN.1-encoded byte array. Encoded byte array represents certificate policies extension value.
     /// </summary>
     /// <returns>ASN.1-encoded byte array.</returns>
+    /// <exception cref="InvalidOperationException">The collection is empty or contains a null element.</exception>
     public Byte[] Encode() {
-        var rawData = new List<Byte>();
-        foreach (X509CertificatePolicy policy in InternalList) {
-            rawData.AddRange(policy.Encode());
+        // SEQUENCE SIZE (1..MAX) OF
+        if (InternalList.Count == 0) {
+            throw new InvalidOperationException("The collection must contain at least one certificate policy.");
         }
-        return Asn1Utils.Encode(rawData.ToArray(), 48);
+        var builder = Asn1Builder.Create();
+        foreach (X509CertificatePolicy policy in InternalList) {
+            if (policy is null) {
+                throw new InvalidOperationException("The collection contains a null element.");
+            }
+            builder.AddDerData(policy.Encode());
+        }
+
+        return builder.GetEncoded();
     }
     /// <summary>
-    /// Decodes a collection of certificate policies from a ASN.1-encoded byte array.
+    /// Decodes a collection of certificate policies from a ASN.1-encoded memory block and replaces current
+    /// collection content with the decoded items. If decoding fails, the collection is not modified.
     /// <para>
-    /// Byte array in the <strong>rawData</strong> parameter must represent certificate policies extension value.
+    /// The memory block in the <strong>rawData</strong> parameter must represent certificate policies extension value.
     /// </para>
     /// </summary>
-    /// <param name="rawData">ASN.1-encoded byte array that represents certificate policies extension value.</param>
-    /// <exception cref="Asn1InvalidTagException">The data in the <strong>rawData</strong> parameter is not valid
-    /// extension value.</exception>
-    /// <exception cref="ArgumentNullException"><strong>rawData</strong> is null.</exception>
-    public void Decode(Byte[] rawData) {
-        if (rawData == null) {
-            throw new ArgumentNullException(nameof(rawData));
+    /// <param name="rawData">ASN.1-encoded memory block. A <see cref="Byte"/> array converts implicitly.</param>
+    /// <exception cref="ArgumentException"><strong>rawData</strong> is empty (or a null array).</exception>
+    /// <exception cref="Asn1InvalidTagException">
+    /// The data in the <strong>rawData</strong> parameter is not a valid non-empty sequence of certificate policies.
+    /// </exception>
+    public void Decode(ReadOnlyMemory<Byte> rawData) {
+        if (rawData.IsEmpty) {
+            throw new ArgumentException("Value cannot be empty.", nameof(rawData));
         }
+        var policies = new List<X509CertificatePolicy>();
+        // the parser may report an overrunning inner element with a different exception type
+        try {
+            var asn = new Asn1Reader(rawData);
+            // reader trims input to the outer element, so compare lengths to reject trailing bytes
+            if (asn.Tag != 0x30 || asn.TagLength != rawData.Length) {
+                throw new Asn1InvalidTagException(asn.Offset);
+            }
+            // SIZE (1..MAX): empty sequence is not valid
+            if (!asn.MoveNext()) {
+                throw new Asn1InvalidTagException(asn.Offset);
+            }
+            do {
+                policies.Add(new X509CertificatePolicy(asn.GetTagRawDataAsMemory()));
+            } while (asn.MoveNextSibling());
+        } catch (Exception ex) when (ex is not Asn1InvalidTagException) {
+            throw new Asn1InvalidTagException(0);
+        }
+
         InternalList.Clear();
-        var asn = new Asn1Reader(rawData);
-        if (asn.Tag != 48) {
-            throw new Asn1InvalidTagException(asn.Offset);
-        }
-        asn.MoveNext();
-        do {
-            InternalList.Add(new X509CertificatePolicy(asn.GetTagRawData()));
-        } while (asn.MoveNextSibling());
+        InternalList.AddRange(policies);
     }
 
     /// <summary>
@@ -82,11 +101,12 @@ public class X509CertificatePolicyCollection : BasicCollection<X509CertificatePo
     /// object if you know the OID name or value value of the <see cref="X509CertificatePolicy"/>
     /// object. You can use the <see cref="this[String]"/> property to retrieve an <see cref="X509CertificatePolicy"/> object if you know
     /// its location in the collection</remarks>
-    /// <returns>An <see cref="X509CertificatePolicy"/> object.</returns>
-    public X509CertificatePolicy this[String oid] {
+    /// <returns>An <see cref="X509CertificatePolicy"/> object, or null if there is no such policy.</returns>
+    public X509CertificatePolicy? this[String oid] {
         get {
             return InternalList.FirstOrDefault(
-                x => String.Equals(x.PolicyOid.FriendlyName, oid, StringComparison.CurrentCultureIgnoreCase) || x.PolicyOid.Value == oid);
+                x => x is not null
+                     && (String.Equals(x.PolicyOid.FriendlyName, oid, StringComparison.CurrentCultureIgnoreCase) || x.PolicyOid.Value == oid));
         }
     }
 }
