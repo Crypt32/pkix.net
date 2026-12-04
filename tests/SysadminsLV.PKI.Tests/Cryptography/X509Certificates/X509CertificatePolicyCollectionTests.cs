@@ -23,10 +23,8 @@ public class X509CertificatePolicyCollectionTests {
         Assert.ThrowsExactly<InvalidOperationException>(() => new X509CertificatePolicyCollection().Encode());
     }
     [TestMethod]
-    public void EncodeNullElementThrows() {
-        var collection = new X509CertificatePolicyCollection([new X509CertificatePolicy("1.2.3"), null!]);
-
-        Assert.ThrowsExactly<InvalidOperationException>(() => collection.Encode());
+    public void CtorRejectsNullElement() {
+        Assert.ThrowsExactly<ArgumentException>(() => new X509CertificatePolicyCollection([new X509CertificatePolicy("1.2.3"), null!]));
     }
     [TestMethod]
     public void AddKeepsDuplicateOid() {

@@ -59,7 +59,7 @@ public sealed class X509CertificatePoliciesExtension : X509Extension {
     /// <param name="critical"><strong>True</strong> if the extension is critical; otherwise, <strong>False</strong>.</param>
     /// <exception cref="ArgumentNullException"><strong>policies</strong> parameter is null.</exception>
     /// <exception cref="ArgumentException">
-    /// <strong>policies</strong> is empty, contains a null element or contains duplicated policy OIDs.
+    /// <strong>policies</strong> is empty or contains duplicated policy OIDs.
     /// </exception>
     public X509CertificatePoliciesExtension(X509CertificatePolicyCollection policies, Boolean critical) {
         if (policies is null) {
@@ -70,9 +70,6 @@ public sealed class X509CertificatePoliciesExtension : X509Extension {
         }
         var oids = new HashSet<String>(StringComparer.Ordinal);
         foreach (X509CertificatePolicy policy in policies) {
-            if (policy is null) {
-                throw new ArgumentException("The collection contains a null element.", nameof(policies));
-            }
             if (!oids.Add(policy.PolicyOid.Value!)) {
                 throw new ArgumentException($"Duplicated policy OID '{policy.PolicyOid.Value}'.", nameof(policies));
             }

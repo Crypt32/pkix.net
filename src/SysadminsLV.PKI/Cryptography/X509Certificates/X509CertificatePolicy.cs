@@ -46,16 +46,11 @@ public class X509CertificatePolicy {
     /// <strong>policyOid</strong> and/or <strong>qualifiers</strong> parameter is null.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <strong>policyOid</strong> is empty or is not a valid OID value, or <strong>qualifiers</strong> contains a null element.
+    /// <strong>policyOid</strong> is empty or is not a valid OID value.
     /// </exception>
     public X509CertificatePolicy(String policyOid, X509PolicyQualifierCollection qualifiers) : this(policyOid) {
         if (qualifiers is null) {
             throw new ArgumentNullException(nameof(qualifiers));
-        }
-        foreach (X509PolicyQualifier qualifier in qualifiers) {
-            if (qualifier is null) {
-                throw new ArgumentException("The collection contains a null element.", nameof(qualifiers));
-            }
         }
         _qualifiers.AddRange(qualifiers);
     }

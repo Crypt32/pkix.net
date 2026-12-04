@@ -61,7 +61,7 @@ public sealed class X509ApplicationPolicyMappingsExtension : X509Extension {
     /// <param name="mappings">A collection of <see cref="OidMapping"/> objects. The collection is copied.</param>
     /// <exception cref="ArgumentNullException"><strong>mappings</strong> parameter is null.</exception>
     /// <exception cref="ArgumentException">
-    /// <strong>mappings</strong> is empty, contains a null element, or maps the special anyApplicationPolicy value to or from another OID.
+    /// <strong>mappings</strong> is empty or maps the special anyApplicationPolicy value to or from another OID.
     /// </exception>
     public X509ApplicationPolicyMappingsExtension(OidMappingCollection mappings) {
         if (mappings is null) {
@@ -69,11 +69,6 @@ public sealed class X509ApplicationPolicyMappingsExtension : X509Extension {
         }
         if (mappings.Count == 0) {
             throw new ArgumentException("At least one OID mapping is required.", nameof(mappings));
-        }
-        foreach (OidMapping mapping in mappings) {
-            if (mapping is null) {
-                throw new ArgumentException("The collection contains a null element.", nameof(mappings));
-            }
         }
         // copy: the caller's collection must not be able to change the extension later
         var list = new OidMappingCollection(mappings);
@@ -92,7 +87,7 @@ public sealed class X509ApplicationPolicyMappingsExtension : X509Extension {
     /// <param name="mappings">An array of <see cref="OidMapping"/> objects.</param>
     /// <exception cref="ArgumentNullException"><strong>mappings</strong> parameter is null.</exception>
     /// <exception cref="ArgumentException">
-    /// <strong>mappings</strong> is empty, contains a null element, or maps the special anyApplicationPolicy value to or from another OID.
+    /// <strong>mappings</strong> is empty or maps the special anyApplicationPolicy value to or from another OID.
     /// </exception>
     [Obsolete("Use the overload that takes OidMappingCollection.")]
     public X509ApplicationPolicyMappingsExtension(OidMapping[] mappings) : this(toCollection(mappings)) { }

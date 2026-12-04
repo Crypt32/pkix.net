@@ -27,8 +27,13 @@ public abstract class BasicCollection<T> : IList<T> {
     /// </summary>
     /// <param name="collection">The collection whose elements are copied to the new list.</param>
     /// <exception cref="ArgumentNullException"><strong>collection</strong> is null.</exception>
+    /// <exception cref="ArgumentException"><strong>collection</strong> contains a null element.</exception>
     protected BasicCollection(IEnumerable<T> collection) {
+        if (collection is null) {
+            throw new ArgumentNullException(nameof(collection));
+        }
         InternalList = [..collection];
+        ThrowIfHasNull(InternalList, nameof(collection));
     }
 
     /// <inheritdoc />
@@ -45,21 +50,33 @@ public abstract class BasicCollection<T> : IList<T> {
     public Int32 Count => InternalList.Count;
     /// <inheritdoc />
     public Boolean IsReadOnly { get; }
+    /// <exception cref="ArgumentNullException">The value is null.</exception>
     /// <inheritdoc />
     public T this[Int32 index] {
         get => InternalList[index];
-        set => InternalList[index] = value;
+        set {
+            ThrowIfNull(value, nameof(value));
+            InternalList[index] = value;
+        }
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException"><strong>item</strong> is null.</exception>
     /// <exception cref="T:System.AccessViolationException">A collection is read-only.</exception>
     public virtual void Add(T item) {
+        ThrowIfNull(item, nameof(item));
         InternalList.Add(item);
     }
     /// <inheritdoc cref="List{T}"/>
     /// <exception cref="AccessViolationException">A collection is read-only.</exception>
     public virtual void AddRange(IEnumerable<T> collection) {
-        InternalList.AddRange(collection);
+        if (collection is null) {
+            throw new ArgumentNullException(nameof(collection));
+        }
+        // materialize first: nothing is added when any element is null
+        var items = new List<T>(collection);
+        ThrowIfHasNull(items, nameof(collection));
+        InternalList.AddRange(items);
     }
     /// <inheritdoc />
     public void Clear() {
@@ -85,11 +102,25 @@ public abstract class BasicCollection<T> : IList<T> {
     /// <inheritdoc />
     /// <exception cref="AccessViolationException">A collection is read-only.</exception>
     public virtual void Insert(Int32 index, T item) {
+        ThrowIfNull(item, nameof(item));
         InternalList.Insert(index, item);
     }
     /// <inheritdoc />
     /// <exception cref="AccessViolationException">A collection is read-only.</exception>
     public virtual void RemoveAt(Int32 index) {
         InternalList.RemoveAt(index);
+    }
+
+    static void ThrowIfNull(T item, String paramName) {
+        if (item is null) {
+            throw new ArgumentNullException(paramName);
+        }
+    }
+    static void ThrowIfHasNull(IEnumerable<T> items, String paramName) {
+        foreach (T item in items) {
+            if (item is null) {
+                throw new ArgumentException("The collection contains a null element.", paramName);
+            }
+        }
     }
 }

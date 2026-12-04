@@ -15,22 +15,10 @@ public class X509CertificatePolicyCollection : BasicCollection<X509CertificatePo
     public X509CertificatePolicyCollection(IEnumerable<X509CertificatePolicy> collection) : base(collection) { }
 
     /// <summary>
-    /// Adds an <see cref="X509CertificatePolicy"/> object to the <see cref="X509CertificatePolicyCollection"/> object.
-    /// </summary>
-    /// <param name="entry">The <see cref="X509CertificatePolicy"/> object to add to the collection.</param>
-    /// <exception cref="ArgumentNullException"><strong>entry</strong> is null.</exception>
-    public override void Add(X509CertificatePolicy entry) {
-        if (entry is null) {
-            throw new ArgumentNullException(nameof(entry));
-        }
-
-        InternalList.Add(entry);
-    }
-    /// <summary>
     /// Encodes policy collection to a ASN.1-encoded byte array. Encoded byte array represents certificate policies extension value.
     /// </summary>
     /// <returns>ASN.1-encoded byte array.</returns>
-    /// <exception cref="InvalidOperationException">The collection is empty or contains a null element.</exception>
+    /// <exception cref="InvalidOperationException">The collection is empty.</exception>
     public Byte[] Encode() {
         // SEQUENCE SIZE (1..MAX) OF
         if (InternalList.Count == 0) {
@@ -38,9 +26,6 @@ public class X509CertificatePolicyCollection : BasicCollection<X509CertificatePo
         }
         var builder = Asn1Builder.Create();
         foreach (X509CertificatePolicy policy in InternalList) {
-            if (policy is null) {
-                throw new InvalidOperationException("The collection contains a null element.");
-            }
             builder.AddDerData(policy.Encode());
         }
 
