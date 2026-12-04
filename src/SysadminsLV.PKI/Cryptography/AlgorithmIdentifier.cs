@@ -58,6 +58,10 @@ public class AlgorithmIdentifier {
     ///     When <strong>parameters</strong> is <strong>null</strong> or empty, the parameters field is omitted from the encoded structure.
     ///     Some algorithms (such as RSA-based signatures) require explicit ASN.1 <strong>NULL</strong> parameters. In that case pass
     ///     the encoded <strong>NULL</strong> explicitly: <c>[5, 0]</c>.
+    ///     <para>
+    ///     The parameters field is ASN.1 <c>ANY</c>, so any tag is accepted. Only the structure is checked: <strong>parameters</strong>
+    ///     must be exactly one complete, well-formed ASN.1 element, including its nested elements.
+    ///     </para>
     /// </remarks>
     public AlgorithmIdentifier(Oid oid, Byte[]? parameters) {
         if (oid == null) {
