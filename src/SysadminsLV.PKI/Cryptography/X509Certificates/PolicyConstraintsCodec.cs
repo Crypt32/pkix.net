@@ -15,7 +15,8 @@ namespace SysadminsLV.PKI.Cryptography.X509Certificates;
 ///     requireExplicitPolicy [0] SkipCerts OPTIONAL,
 ///     inhibitPolicyMapping  [1] SkipCerts OPTIONAL }
 /// </code>
-/// RFC 5280 requires at least one field to be present, so an empty sequence is rejected.
+/// RFC 5280 forbids issuing an empty sequence, so encoding requires at least one field. Decoding accepts an empty
+/// sequence: the rule is not part of the ASN.1 syntax and the extension does not enforce it on existing data.
 /// </remarks>
 static class PolicyConstraintsCodec {
     const Byte REQUIRE_EXPLICIT_POLICY_TAG = 0x80;
@@ -47,15 +48,19 @@ static class PolicyConstraintsCodec {
         return new Asn1Integer(value).GetRawDataAsMemory().Span;
     }
 
-    // decoding is lenient on values: negative and non-minimally encoded INTEGERs are accepted,
+    // decoding is lenient: an empty sequence, negative and non-minimally encoded INTEGERs are accepted,
     // values that do not fit Int32 are rejected.
     public static void Decode(ReadOnlyMemory<Byte> rawData, out Int32? requireExplicitPolicy, out Int32? inhibitPolicyMapping) {
         var asn = new Asn1Reader(rawData);
-        if (asn.Tag != 0x30 || asn.TagLength != rawData.Length || !asn.MoveNext()) {
+        if (asn.Tag != 0x30 || asn.TagLength != rawData.Length) {
             throw new Asn1InvalidTagException(asn.Offset);
         }
         requireExplicitPolicy = null;
         inhibitPolicyMapping = null;
+        // empty sequence: nothing to read
+        if (!asn.MoveNext()) {
+            return;
+        }
         Boolean hasNext = true;
         if (asn.Tag == REQUIRE_EXPLICIT_POLICY_TAG) {
             requireExplicitPolicy = readSkipCerts(asn);
