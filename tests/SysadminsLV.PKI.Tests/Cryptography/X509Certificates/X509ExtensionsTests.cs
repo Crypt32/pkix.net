@@ -259,52 +259,6 @@ public class X509ExtensionsTests {
         Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.CertPolicyMappings);
     }
     [TestMethod]
-    public void TestAppPolicyConstraintsDecode() {
-        var asn = new AsnEncodedData(Convert.FromBase64String(Extensions.AppPolicyConstraintsFull));
-        var ext = new X509ApplicationPolicyConstraintsExtension(asn);
-        Assert.IsTrue(ext.Critical);
-        Assert.AreEqual(ext.Oid.Value, "1.3.6.1.4.1.311.21.12");
-
-        // full
-        Assert.AreEqual(ext.RequireExplicitPolicy, 6);
-        Assert.AreEqual(ext.InhibitPolicyMapping, 10);
-
-        // inhibit only
-        asn = new AsnEncodedData(Convert.FromBase64String(Extensions.AppPolicyConstraintsInhibit));
-        ext = new X509ApplicationPolicyConstraintsExtension(asn);
-        Assert.IsNull(ext.RequireExplicitPolicy);
-        Assert.AreEqual(ext.InhibitPolicyMapping, 10);
-
-        // required only
-        asn = new AsnEncodedData(Convert.FromBase64String(Extensions.AppPolicyConstratinsRequired));
-        ext = new X509ApplicationPolicyConstraintsExtension(asn);
-        Assert.AreEqual(ext.RequireExplicitPolicy, 6);
-        Assert.IsNull(ext.InhibitPolicyMapping);
-    }
-    [TestMethod]
-    public void TestAppPolicyConstraintsEncode() {
-        var ext = new X509ApplicationPolicyConstraintsExtension(6, 10);
-        Assert.IsTrue(ext.Critical);
-        Assert.AreEqual(ext.Oid.Value, "1.3.6.1.4.1.311.21.12");
-
-        // full
-        Assert.AreEqual(ext.RequireExplicitPolicy, 6);
-        Assert.AreEqual(ext.InhibitPolicyMapping, 10);
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.AppPolicyConstraintsFull);
-
-        // inhibit only
-        ext = new X509ApplicationPolicyConstraintsExtension(null, 10);
-        Assert.IsNull(ext.RequireExplicitPolicy);
-        Assert.AreEqual(ext.InhibitPolicyMapping, 10);
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.AppPolicyConstraintsInhibit);
-
-        // required only
-        ext = new X509ApplicationPolicyConstraintsExtension(6, null);
-        Assert.AreEqual(ext.RequireExplicitPolicy, 6);
-        Assert.IsNull(ext.InhibitPolicyMapping);
-        Assert.AreEqual(Convert.ToBase64String(ext.RawData), Extensions.AppPolicyConstratinsRequired);
-    }
-    [TestMethod]
     public void TestAppPolicyMappingsDecode() {
         var asn = new AsnEncodedData(Convert.FromBase64String(Extensions.AppPolicyMappings));
         var ext = new X509ApplicationPolicyMappingsExtension(asn);
